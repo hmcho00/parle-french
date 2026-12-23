@@ -6,8 +6,9 @@ const nav=document.getElementById('tabs');let halt=null;
 const show=(...n)=>{halt?.();halt=null;nav.hidden=true;app.replaceChildren(...n.filter(Boolean));scrollTo(0,0)};
 const tab=id=>{nav.hidden=false;nav.replaceChildren(...[['mis','오늘의 미션',home],['ear','듣기·섀도잉',listen],['lht','토크',talks],['eval','진도 평가',stats]].map(([k,t,f])=>{const b=$('button',{type:'button',id:'t-'+k,onclick:()=>{msg('');f()}},t);if(k===id)b.setAttribute('aria-current','page');return b}))};
 const MIN=6e4,DAY=864e5;
-// 하루는 앵키처럼 새벽 4시에 바뀐다
-const today=(t=Date.now())=>{const d=new Date(t-4*36e5);return Math.round(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/DAY)};
+// 하루는 새벽 2시에 바뀐다(코햄케어 제출 마감과 같게)
+const CUT=2;
+const today=(t=Date.now())=>{const d=new Date(t-CUT*36e5);return Math.round(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/DAY)};
 
 /* ---------- 대화 파일: 이 기기의 브라우저에만 저장 ---------- */
 let pack=null;
@@ -223,8 +224,13 @@ function hero(a,cur,nLeft,rLeft,did){
   return $('section',{className:'hero',id:'hero'},ring,$('div',{className:'todo'},$('h2',{},cur?'새 대화 배우는 날':'복습하는 날'),
     cur?row('a','새로 외우기',nLeft,a.n):null,rLeft||did?row('b','복습',rLeft,a.v):null));
 }
+// 지금 날짜와 시각. 자정부터 새벽 2시까지는 앱의 날짜가 아직 어제라고 알려 준다
+const clock=()=>{const d=new Date(),c=Math.round(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/DAY),T=today();return`${dateName(c)} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`+(c>T?` · ${CUT}시까지는 ${+ymd(T).slice(8)}일 기록`:'')};
+// 화면을 켜 둔 채 새벽 2시가 지나면 첫 화면을 새 날짜로 다시 그린다
+let drawn=0;
+setInterval(()=>{const e=document.getElementById('now');if(e&&drawn!==today())return home();if(e){const t=clock();if(e.textContent!==t)e.textContent=t}},5e3);
 function home(){
-  dropRec();hush();mission=null;
+  dropRec();hush();mission=null;drawn=today();
   const T=today(),off=!studyDay(T),cur=off?null:current(),go=m=>{mission=m;step()};
   const L=left(),{f,qr,n:nLeft,v:rLeft}=L;if(tally())saveLog(logId(T));
   const hasRev=rLeft||doneToday(),goals=!!cur||!!hasRev;
@@ -239,7 +245,7 @@ function home(){
     $('div',{className:'row'},...[[1,'1개','월 새 대화'],[2,'2개','월·수 새 대화'],[3,'3개','월·화·목 새 대화']].map(([p,t,sub])=>{const b=B(t,()=>{setPace(p);home();document.getElementById('pace').open=true},{disabled:!todo()});b.append($('small',{},sub));if(p===want){b.classList.add('on');b.setAttribute('aria-pressed','true')}return b})),
     $('p',{className:'sub'},'나머지 평일에는 복습하고, 주말은 쉬어요.'));
   const box=$('details',{className:'lim'},$('summary',{},'하루 복습 한도: '+(limit?limit+'문장':'전부')),lim);
-  show($('div',{className:'top'},$('h1',{},off?'쉬는 날이에요':nLeft+rLeft?'오늘의 미션':'오늘 미션 달성!'),B('인증 달력 보기',calendar,{id:'stamp'})),
+  show($('p',{className:'sub',id:'now'},clock()),$('div',{className:'top'},$('h1',{},off?'쉬는 날이에요':nLeft+rLeft?'오늘의 미션':'오늘 미션 달성!'),B('인증 달력 보기',calendar,{id:'stamp'})),
     goals&&!off?hero(amount(L,cur,did),cur,nLeft,rLeft,did):null,strip,
     nLeft+rLeft?null:$('p',{},T<START?`${dateName(START)}에 시작해요. 그 전에도 듣기·섀도잉과 토크는 할 수 있어요.`:`다음 학습은 ${dateName(nx)}이에요. 복습할 문장은 ${limit?Math.min(limit,tm):tm}개예요.`+(newOn(nx)?' 새 대화도 하나 나와요.':todo()?'':' 대화는 모두 배웠고, 이제 복습만 나와요.')),
     cur?mis('new','오늘의 진도 · '+label(cur),`${cur.n+1}. ${cur.t}`,nLeft?(f?`새 문장 ${nLeft}개`:`남은 문장 ${nLeft}개`):'오늘 대화를 다 외웠어요',nLeft,()=>go('new')):null,
