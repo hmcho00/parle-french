@@ -23,14 +23,14 @@
 |---|---|
 | 화면 | HTML, CSS, JavaScript (프레임워크 없음) |
 | 로그인 | Firebase Authentication (아이디와 비밀번호) |
-| 진도와 대화 파일 저장 | Cloud Firestore (주인만 읽고 쓰는 규칙). 대화 파일은 앱에서 직접 올리고, 기기에도 저장해 다시 받지 않음 |
+| 진도와 대화 파일 저장 | Cloud Firestore (계정마다 자기 것만 읽고 쓰는 규칙). 대화 파일은 앱에서 직접 올리고, 기기에도 저장해 다시 받지 않음 |
 | 주소 | GitHub Pages |
 
 `docs/app.js`가 앱이고, `src/cloud.js`가 로그인과 저장을 맡습니다. `npm run build`로 `docs/cloud.js`를 만듭니다. 접근 규칙은 `firestore.rules`에 있습니다.
 
 ## 지금 상태
 
-실제 Firebase에 연결했습니다. 주소는 https://hmcho00.github.io/parle-french/ 이고, 주인 계정으로만 열립니다. `firestore.rules`의 `OWNER_UID` 자리에는 Firebase 콘솔에서 주인의 UID를 넣어 씁니다.
+실제 Firebase에 연결했습니다. 주소는 https://hmcho00.github.io/parle-french/ 입니다. 관리자가 Firebase에서 추가한 계정으로만 로그인하고, 진도와 자료는 계정마다 따로 저장됩니다.
 
 ## 이 저장소에 없는 것
 
