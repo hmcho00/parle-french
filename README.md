@@ -21,7 +21,7 @@
 |---|---|
 | 화면 | HTML, CSS, JavaScript (프레임워크 없음) |
 | 로그인 | Firebase Authentication |
-| 진도와 자료 저장 | Cloud Firestore (주인만 읽고 쓰는 규칙) |
+| 진도와 대화 파일 저장 | Cloud Firestore (주인만 읽고 쓰는 규칙). 대화 파일은 앱에서 직접 올리고, 기기에도 저장해 다시 받지 않음 |
 | 주소 | GitHub Pages |
 
 `docs/app.js`가 앱이고, `src/cloud.js`가 로그인과 저장을 맡습니다. `npm run build`로 `docs/cloud.js`를 만듭니다. 접근 규칙은 `firestore.rules`에 있습니다.

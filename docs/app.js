@@ -38,6 +38,8 @@ async function loadProgress(){
 }
 
 /* ---------- 대화 파일을 이 앱의 비공개 저장소에 올리고 내려받기(소유자만 읽고 쓴다) ---------- */
+// 브라우저가 이 기기에 저장한 파일을 지우지 않도록 오래 보관해 달라고 요청한다
+const persist=()=>navigator.storage?.persist?.().catch(()=>false);
 let up=false; // 저장소에 대화 파일이 다 올라가 있는지
 const PART=2e5,part=i=>db.doc('pack/p'+String(i).padStart(3,'0'));
 const twice=async f=>{try{return await f()}catch{await new Promise(r=>setTimeout(r,1500));return f()}};
@@ -415,6 +417,6 @@ function talk(d,i=0,from=home){
   if(!good(p)&&m)try{p=await download(m);idb('readwrite',s=>s.put(p,'pack')).catch(()=>{})}catch{msg('올려 둔 대화를 불러오지 못했어요. 새로고침해 주세요.')}
   await talkLoad();
   const tb=backTalk();
-  if(good(p)){usePack(p);const td=tb&&p.dialogues.find(d=>d.id===tb.d);if(td&&TALK[td.id]){home();return talk(td,tb.i)}const b=back();if(b){mission=isNew(b)?'new':'rev';card(b);msg('하던 문장으로 돌아왔어요. ‘녹음 시작’을 한 번 더 눌러 주세요.')}else home()}else setup();
+  if(good(p)){persist();usePack(p);const td=tb&&p.dialogues.find(d=>d.id===tb.d);if(td&&TALK[td.id]){home();return talk(td,tb.i)}const b=back();if(b){mission=isNew(b)?'new':'rev';card(b);msg('하던 문장으로 돌아왔어요. ‘녹음 시작’을 한 번 더 눌러 주세요.')}else home()}else setup();
 })();
 }
