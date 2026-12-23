@@ -1,0 +1,11 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 주인 한 사람만 읽고 쓴다. 다른 계정은 만들어도 아무것도 볼 수 없다.
+    match /{kind}/{id} {
+      allow read, write: if request.auth != null
+        && request.auth.uid == 'OWNER_UID'
+        && kind in ['cards', 'pack', 'talk'];
+    }
+  }
+}
