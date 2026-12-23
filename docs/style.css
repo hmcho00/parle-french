@@ -50,3 +50,4 @@ body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
 #tabs button{border:0;background:none;font-size:14px;padding:4px 2px;min-height:52px;color:var(--sub);border-radius:10px}#tabs button[aria-current]{color:var(--blue);background:var(--btn);font-weight:700}
 select{width:100%;font:inherit;font-weight:600;min-height:48px;padding:8px 12px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px 14px;margin-top:8px}.then{padding:10px 0;border-bottom:1px solid var(--line)}.then:last-child{border-bottom:0}.then b{font-size:16px}.then small{display:block;color:var(--sub);font-size:14px}
+#login label{display:block;margin:12px 0 4px}#login input{width:100%;font:inherit;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}#login button{margin-top:16px}

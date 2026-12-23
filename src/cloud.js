@@ -1,6 +1,6 @@
 // 로그인하고, 앱(app.js)이 쓰는 저장소를 Firestore에 연결한다.
 import { initializeApp } from 'firebase/app';
-import { getAuth, connectAuthEmulator, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
+import { getAuth, connectAuthEmulator, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { getFirestore, connectFirestoreEmulator, doc, collection, getDoc, getDocs, setDoc, onSnapshot } from 'firebase/firestore';
 import { config } from './config.js';
 
@@ -33,23 +33,29 @@ const button = (text, id, onclick) => Object.assign(document.createElement('butt
 const title = () => Object.assign(document.createElement('h1'), { textContent: '매일 프랑스어 대화' });
 const ERRORS = {
   'auth/network-request-failed': '인터넷 연결을 확인해 주세요.',
-  'auth/popup-blocked': '로그인 창이 막혔어요. 브라우저에서 팝업을 허용하고 다시 눌러 주세요.',
-  'auth/popup-closed-by-user': '로그인 창이 닫혔어요. 다시 눌러 주세요.',
-  'auth/cancelled-popup-request': '',
+  'auth/too-many-requests': '여러 번 틀려서 잠시 막혔어요. 조금 있다가 다시 해 주세요.',
 };
+// Firebase는 이메일 모양의 아이디만 받는다. 아이디만 치면 뒤쪽을 붙여 준다
+const email = (id) => (id.includes('@') ? id : `${id}@parle-french.firebaseapp.com`);
 
 function login() {
-  const go = button('구글 계정으로 로그인', 'google', async () => {
+  const form = Object.assign(document.createElement('form'), { id: 'login' });
+  form.innerHTML = `<label for="who">아이디</label><input id="who" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+    <label for="pw">비밀번호</label><input id="pw" type="password" autocomplete="current-password" required>
+    <button class="main">로그인</button>`;
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const go = form.querySelector('button');
+    go.disabled = true;
     msg.textContent = '';
-    const provider = new GoogleAuthProvider();
-    provider.setCustomParameters({ prompt: 'select_account' });
     try {
-      await signInWithPopup(auth, provider);
+      await signInWithEmailAndPassword(auth, email(form.who.value.trim()), form.pw.value);
     } catch (err) {
-      msg.textContent = ERRORS[err.code] ?? `로그인하지 못했어요. 다시 눌러 주세요. (${err.code})`;
+      msg.textContent = ERRORS[err.code] ?? '아이디나 비밀번호가 맞지 않아요.';
+      go.disabled = false;
     }
-  });
-  root.replaceChildren(title(), go);
+  };
+  root.replaceChildren(title(), form);
 }
 
 // 규칙이 막는 계정이면 앱을 열지 않는다. UID는 처음 주인을 정할 때 필요하다
