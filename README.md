@@ -7,6 +7,8 @@
 
 ## 기능
 
+화면은 오늘의 미션, 듣기·섀도잉, 토크, 진도 평가 네 탭으로 나뉩니다.
+
 - **오늘의 미션:** 새 대화 하나와 누적 복습을 앱이 정해 줍니다. 달성 여부가 주간 표시와 달력에 남습니다.
 - **말하기 카드:** 한국어를 보고 말한 뒤 프랑스어와 원어민 음성을 확인합니다. 속도 x0.5, x0.7, x1.0과 무한 반복이 있습니다.
 - **녹음:** 내 녹음과 원본을 번갈아 듣습니다. 녹음은 저장하거나 보내지 않습니다.
@@ -20,15 +22,15 @@
 | 역할 | 사용한 것 |
 |---|---|
 | 화면 | HTML, CSS, JavaScript (프레임워크 없음) |
-| 로그인 | Firebase Authentication |
-| 진도와 자료 저장 | Cloud Firestore (주인만 읽고 쓰는 규칙) |
+| 로그인 | Firebase Authentication (아이디와 비밀번호) |
+| 진도와 대화 파일 저장 | Cloud Firestore (주인만 읽고 쓰는 규칙). 대화 파일은 앱에서 직접 올리고, 기기에도 저장해 다시 받지 않음 |
 | 주소 | GitHub Pages |
 
 `docs/app.js`가 앱이고, `src/cloud.js`가 로그인과 저장을 맡습니다. `npm run build`로 `docs/cloud.js`를 만듭니다. 접근 규칙은 `firestore.rules`에 있습니다.
 
 ## 지금 상태
 
-코드는 완성했고, 실제 Firebase 연결을 준비하고 있습니다. `src/config.js`와 `firestore.rules`에는 아직 시험용 값이 들어 있어서 로그인은 되지 않습니다.
+실제 Firebase에 연결했습니다. 주소는 https://hmcho00.github.io/parle-french/ 이고, 주인 계정으로만 열립니다. `firestore.rules`의 `OWNER_UID` 자리에는 Firebase 콘솔에서 주인의 UID를 넣어 씁니다.
 
 ## 이 저장소에 없는 것
 
