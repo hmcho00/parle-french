@@ -1,7 +1,7 @@
 // 로그인하고, 앱(app.js)이 쓰는 저장소를 Firestore에 연결한다.
 import { initializeApp } from 'firebase/app';
 import { getAuth, connectAuthEmulator, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
-import { getFirestore, connectFirestoreEmulator, doc, collection, getDoc, getDocs, setDoc, onSnapshot } from 'firebase/firestore';
+import { getFirestore, connectFirestoreEmulator, doc, collection, getDocFromServer, getDocsFromServer, setDoc, onSnapshot } from 'firebase/firestore';
 import { config } from './config.js';
 
 const app = initializeApp(config);
@@ -15,13 +15,14 @@ if (location.hostname === 'localhost') {
 const wrap = (s) => ({ id: s.id, exists: s.exists(), data: () => s.data() });
 // 계정마다 따로: users/<UID>/cards/d01
 const mine = (path) => `users/${auth.currentUser.uid}/${path}`;
+// 연결이 없을 때 빈 결과를 진짜로 믿으면 온라인 진도를 덮어쓸 수 있어서, 읽기는 서버에서만 한다
 const db = {
   doc: (path) => ({
-    get: async () => wrap(await getDoc(doc(store, mine(path)))),
+    get: async () => wrap(await getDocFromServer(doc(store, mine(path)))),
     set: (value) => setDoc(doc(store, mine(path)), value),
   }),
   collection: (path) => ({
-    get: async () => ({ docs: (await getDocs(collection(store, mine(path)))).docs.map(wrap) }),
+    get: async () => ({ docs: (await getDocsFromServer(collection(store, mine(path)))).docs.map(wrap) }),
     onSnapshot: (next, fail) => onSnapshot(collection(store, mine(path)), (q) => next({ docs: q.docs.map(wrap) }), fail),
   }),
 };
@@ -88,7 +89,7 @@ onAuthStateChanged(auth, async (user) => {
   started = true;
   root.textContent = '불러오는 중…';
   try {
-    await getDoc(doc(store, mine('cards/settings')));
+    await Promise.race([getDocFromServer(doc(store, mine('cards/settings'))), new Promise((ok) => setTimeout(ok, 6000))]);
   } catch (err) {
     // 인터넷이 없을 때는 이 기기에 저장된 것으로 연다
     if (err.code === 'permission-denied') return blocked();
