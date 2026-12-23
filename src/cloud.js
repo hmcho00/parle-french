@@ -13,14 +13,16 @@ if (location.hostname === 'localhost') {
 }
 
 const wrap = (s) => ({ id: s.id, exists: s.exists(), data: () => s.data() });
+// 계정마다 따로: users/<UID>/cards/d01
+const mine = (path) => `users/${auth.currentUser.uid}/${path}`;
 const db = {
   doc: (path) => ({
-    get: async () => wrap(await getDoc(doc(store, path))),
-    set: (value) => setDoc(doc(store, path), value),
+    get: async () => wrap(await getDoc(doc(store, mine(path)))),
+    set: (value) => setDoc(doc(store, mine(path)), value),
   }),
   collection: (path) => ({
-    get: async () => ({ docs: (await getDocs(collection(store, path))).docs.map(wrap) }),
-    onSnapshot: (next, fail) => onSnapshot(collection(store, path), (q) => next({ docs: q.docs.map(wrap) }), fail),
+    get: async () => ({ docs: (await getDocs(collection(store, mine(path)))).docs.map(wrap) }),
+    onSnapshot: (next, fail) => onSnapshot(collection(store, mine(path)), (q) => next({ docs: q.docs.map(wrap) }), fail),
   }),
 };
 window.cloud = { use: async (name) => (name === 'db' ? db : null) };
@@ -58,11 +60,10 @@ function login() {
   root.replaceChildren(title(), form);
 }
 
-// 규칙이 막는 계정이면 앱을 열지 않는다. UID는 처음 주인을 정할 때 필요하다
-function stranger(user) {
-  const p = Object.assign(document.createElement('p'), { textContent: '이 계정으로는 열 수 없어요. 주인 계정으로 다시 로그인해 주세요.' });
-  const id = Object.assign(document.createElement('p'), { className: 'sub', id: 'uid', textContent: `사용자 UID: ${user.uid}` });
-  root.replaceChildren(title(), p, id, button('다른 계정으로 로그인', 'other', () => signOut(auth).then(() => location.reload())));
+// Firestore 규칙이 아직 없거나 잘못되어 내 저장소가 막혀 있을 때
+function blocked() {
+  const p = Object.assign(document.createElement('p'), { id: 'blocked', textContent: '로그인은 됐지만 저장소가 열리지 않아요. Firebase의 Firestore 규칙을 확인해 주세요.' });
+  root.replaceChildren(title(), p, button('로그아웃', 'other', () => signOut(auth).then(() => location.reload())));
   out.hidden = true;
 }
 
@@ -87,10 +88,10 @@ onAuthStateChanged(auth, async (user) => {
   started = true;
   root.textContent = '불러오는 중…';
   try {
-    await getDoc(doc(store, 'cards/settings'));
+    await getDoc(doc(store, mine('cards/settings')));
   } catch (err) {
     // 인터넷이 없을 때는 이 기기에 저장된 것으로 연다
-    if (err.code === 'permission-denied') return stranger(user);
+    if (err.code === 'permission-denied') return blocked();
   }
   const s = document.createElement('script');
   s.src = 'app.js';
