@@ -115,8 +115,8 @@ const when=(c,d)=>{if(c.s!==2)return Math.round((c.d-Date.now())/MIN)+'분 뒤';
 /* ---------- 오늘 할 것 ---------- */
 const seen=()=>pack.dialogues.filter(d=>S[d.id]);
 const cards=()=>seen().flatMap(d=>d.lines.map(l=>({l,c:S[d.id].c[l.id]??{s:0,k:0,d:0,v:0,e:2.5,t:0}})));
-// 일주일에 대화 2개나 3개. 새 대화를 배우는 요일(월=0)이고, 빠진 날이 있으면 다음 평일에 이어서 배운다
-const START=Date.UTC(2026,11,28)/DAY,SLOTS={2:[0,2],3:[0,1,3]};
+// 일주일에 대화 1개에서 3개. 새 대화를 배우는 요일(월=0)이고, 빠진 날이 있으면 다음 평일에 이어서 배운다
+const START=Date.UTC(2026,11,28)/DAY,SLOTS={1:[0],2:[0,2],3:[0,1,3]};
 const wday=T=>(T+3)%7,monday=T=>T-wday(T),studyDay=T=>T>=START&&wday(T)<5;
 const nextStudy=T=>{while(!studyDay(T))T++;return T};
 // 다 못 외운 대화는 다음 평일에 그날의 대화로 이어진다
@@ -210,11 +210,24 @@ function fileButton(label,cls){
 // 연결이 안 되면 온라인에 파일이 있는지 알 수 없으니, 파일을 고르라고 하지 않는다
 function slow(){show($('h1',{},'연결을 기다리고 있어요'),$('p',{},why==='permission-denied'?'저장소가 막혀 있어요. Firebase의 Firestore 규칙을 확인해 주세요.':'인터넷이 느리거나 끊겼어요. 연결되면 저절로 열려요. Wi-Fi로 바꿔 보셔도 좋아요.'),$('p',{className:'sub'},'이유: '+why),B('다시 해 보기',()=>location.reload(),{id:'retry',className:'main'}))}
 function setup(){show($('h1',{},'대화 파일을 골라 주세요'),$('p',{},'대본과 원어민 음성이 든 파일이에요. 한 번만 고르면 나만 볼 수 있는 이 앱의 비공개 저장소에 올라가고, 다음부터는 어느 기기에서든 파일 없이 열려요.'),$('p',{className:'sub'},'파일 이름: 프랑스어_대화파일.json'),fileButton(db?'파일 골라서 비공개로 올리기':'파일 고르기','main'))}
+// 오늘 할 양: 걸리는 시간은 문장 수로 어림한다(새 문장 75초, 배우는 중 40초, 복습 25초)
+const mins=s=>Math.max(1,Math.round(s/60));
+function amount({f,qn,qr},cur,did){
+  const n=f?f.lines.length*75:qn.nw.length*75+qn.lr.length*40,v=(qr.rv.length+qr.lr.length)*25,all=(cur?cur.lines.length*75:0)+v+Math.max(0,did-qr.lr.length)*25;
+  return{n,v,done:all?Math.max(0,1-(n+v)/all):1}}
+function hero(a,cur,nLeft,rLeft,did){
+  const left=(a.n&&mins(a.n))+(a.v&&mins(a.v)),pc=left?Math.min(99,Math.round(a.done*100)):100;
+  const ring=$('div',{className:'ring'+(left?'':' full'),role:'img','aria-label':left?`오늘 남은 시간 약 ${left}분, ${pc}% 했어요`:'오늘 할 것을 다 했어요'},$('div',{},left?$('small',{},pc?'남은 시간':'오늘 할 시간'):null,$('b',{},left?`약 ${left}분`:'✓'),left?null:$('small',{},'다 했어요')));
+  ring.style.setProperty('--p',pc+'%');
+  const row=(c,t,l,s)=>$('p',{className:c+(l?'':' ok')},$('span',{},t),$('b',{},l?`${l}문장`:'✓ 끝'),$('small',{},l?`약 ${mins(s)}분`:''));
+  return $('section',{className:'hero',id:'hero'},ring,$('div',{className:'todo'},$('h2',{},cur?'새 대화 배우는 날':'복습하는 날'),
+    cur?row('a','새로 외우기',nLeft,a.n):null,rLeft||did?row('b','복습',rLeft,a.v):null));
+}
 function home(){
   dropRec();hush();mission=null;
   const T=today(),cur=current(),go=m=>{mission=m;step()};
-  const{f,qr,n:nLeft,v:rLeft}=left();if(tally())saveLog(logId(T));
-  const hasRev=rLeft||doneToday(),goals=[...(cur?[nLeft]:[]),...(hasRev?[rLeft]:[])],hit=goals.filter(x=>!x).length;
+  const L=left(),{f,qr,n:nLeft,v:rLeft}=L;if(tally())saveLog(logId(T));
+  const hasRev=rLeft||doneToday(),goals=!!cur||!!hasRev;
   const sun=T-new Date(T*DAY).getUTCDay(),strip=B('',calendar,{id:'cal',className:'week','aria-label':'이번 주 인증, 누르면 인증 달력'});
   strip.append(...[...'일월화수목금토'].map((w,i)=>dayBox(sun+i,w)));
   const total=dueAll().length,rest=total-qr.rv.length,did=doneToday();
@@ -223,11 +236,11 @@ function home(){
   const lim=$('div',{className:'row'},...LIMITS.map(v=>{const b=B(v?v+'문장':'전부',()=>{setLimit(v);home()});if(v===limit){b.classList.add('on');b.setAttribute('aria-pressed','true')}return b}));
   const opt=(id,k,t,d,f)=>{const b=B('',f,{id});b.append($('small',{},k),$('strong',{},t),$('small',{},`${d.n+1}. ${d.t}`),$('span',{},'시작하기'));return $('div',{className:'mis opt'},b)};
   const want=plan.at(-1)[1],now=pace(T),paceBox=$('details',{className:'lim',id:'pace'},$('summary',{},`일주일에 배울 대화: ${want}개`+(todo()&&want!==now?' (다음 주부터)':'')),
-    $('div',{className:'row'},...[[2,'2개','월·수 새 대화'],[3,'3개','월·화·목 새 대화']].map(([p,t,sub])=>{const b=B(t,()=>{setPace(p);home();document.getElementById('pace').open=true},{disabled:!todo()});b.append($('small',{},sub));if(p===want){b.classList.add('on');b.setAttribute('aria-pressed','true')}return b})),
+    $('div',{className:'row'},...[[1,'1개','월 새 대화'],[2,'2개','월·수 새 대화'],[3,'3개','월·화·목 새 대화']].map(([p,t,sub])=>{const b=B(t,()=>{setPace(p);home();document.getElementById('pace').open=true},{disabled:!todo()});b.append($('small',{},sub));if(p===want){b.classList.add('on');b.setAttribute('aria-pressed','true')}return b})),
     $('p',{className:'sub'},'나머지 평일에는 복습하고, 주말은 쉬어요.'));
   const box=$('details',{className:'lim'},$('summary',{},'하루 복습 한도: '+(limit?limit+'문장':'전부')),lim);
   show($('div',{className:'top'},$('h1',{},off?'쉬는 날이에요':nLeft+rLeft?'오늘의 미션':'오늘 미션 달성!'),B('인증 달력 보기',calendar,{id:'stamp'})),
-    goals.length?$('div',{className:'goal'},$('p',{},'오늘 달성 ',$('b',{},`${hit} / ${goals.length}`)),$('progress',{max:goals.length,value:hit,'aria-label':'오늘 달성'})):null,strip,
+    goals?hero(amount(L,cur,did),cur,nLeft,rLeft,did):null,strip,
     nLeft+rLeft?null:$('p',{},T<START?`${dateName(START)}에 시작해요. 그 전에도 듣기·섀도잉과 토크는 할 수 있어요.`:`다음 학습은 ${dateName(nx)}이에요. 복습할 문장은 ${limit?Math.min(limit,tm):tm}개예요.`+(newOn(nx)?' 새 대화도 하나 나와요.':todo()?'':' 대화는 모두 배웠고, 이제 복습만 나와요.')),
     cur?mis('new','오늘의 진도 · '+label(cur),`${cur.n+1}. ${cur.t}`,nLeft?(f?`새 문장 ${nLeft}개`:`남은 문장 ${nLeft}개`):'오늘 대화를 다 외웠어요',nLeft,()=>go('new')):null,
     !off&&seen().some(d=>!isToday(d))?mis('rev','지난 대화',`누적 복습`,rLeft?`오늘 남은 ${rLeft}문장`+(did?` · 끝낸 ${did}문장`:'')+(rest?` · 다음으로 미룬 ${rest}문장`:''):did?`오늘 ${did}문장을 복습했어요`+(rest?` · 다음으로 미룬 ${rest}문장`:''):'오늘은 복습할 문장이 없어요',rLeft,()=>go('rev')):null,
