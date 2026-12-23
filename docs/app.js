@@ -19,7 +19,7 @@ const usePack=p=>{pack=p;p.dialogues.forEach((d,n)=>{d.n=n;d.lines.forEach((l,i)
 // 카드: s 상태(0 새 문장, 1 배우는 중, 2 복습, 3 다시 배우는 중) k 단계 d 다음(1,3은 시각, 2는 날짜) v 간격(일) e 쉬움 정도 t 마지막으로 표시한 시각
 let S={},db=null,chain=Promise.resolve();
 const LS='fr-talk-progress';
-const merge=(id,x)=>{if(!x||!x.c)return;const a=S[id]??={day:x.day,c:{}};a.day=Math.min(a.day,x.day);for(const k in x.c)if(!a.c[k]||x.c[k].t>a.c[k].t)a.c[k]={...x.c[k]}};
+const merge=(id,x)=>{if(!x||!x.c)return;const a=S[id]??={day:x.day,c:{}};a.day=Math.min(a.day,x.day);if(x.on>(a.on||0))a.on=x.on;for(const k in x.c)if(!a.c[k]||x.c[k].t>a.c[k].t)a.c[k]={...x.c[k]}};
 const keep=()=>{try{localStorage.setItem(LS,JSON.stringify(S))}catch{}};
 const save=id=>{keep();if(!db)return;chain=chain.then(()=>db.doc('cards/'+id).set(JSON.parse(JSON.stringify(S[id])))).then(()=>msg(''),()=>msg('진도를 온라인에 저장하지 못했어요. 이 기기에는 저장됐고, 다음에 열 때 다시 보내요.'))};
 async function loadProgress(){
@@ -75,7 +75,7 @@ const saveLog=id=>{keepLog();if(db)chain=chain.then(()=>db.doc('cards/'+id).set(
 const logRate=(k,g)=>{const T=today();(LOG[T]??={r:{}}).r[k]=[g,Date.now()];tally();saveLog(logId(T))};
 // 오늘 미션이 어디까지 됐는지 보고, 새로 달성했으면 기록한다
 function left(){const m=mission,f=fresh();mission='new';const n=queue();mission='rev';const v=queue();mission=m;return{f,qn:n,qr:v,n:f?f.lines.length:n.nw.length+n.lr.length,v:v.rv.length+v.lr.length}}
-function tally(){const T=today(),x=left(),a=LOG[T]??={r:{}},was=[a.n,a.v,a.a].join();
+function tally(){if(!studyDay(today()))return false;const T=today(),x=left(),a=LOG[T]??={r:{}},was=[a.n,a.v,a.a].join();
   if(!x.n&&current())a.n=1;if(!x.v&&doneToday())a.v=1;if(!x.n&&!x.v)a.a=1;return[a.n,a.v,a.a].join()!==was}
 // 그날 말한 문장 수. 기록이 생기기 전에 한 것은 문장의 마지막 날짜로 채운다
 const said=T=>new Set([...Object.keys(LOG[T]?.r||{}),...cards().filter(x=>x.c.t>1&&today(x.c.t)===T).map(x=>x.l.id)]).size;
@@ -84,7 +84,7 @@ const lastMark=(upTo=today())=>{const o={};for(const T in LOG)if(+T<=upTo)for(co
 const firstDay=()=>Math.min(today(),...Object.keys(LOG).map(Number),...Object.values(S).filter(x=>x.c).map(x=>x.day));
 // 인증 표시: 테두리는 진도, 안쪽 색은 복습, ×는 둘 다 못 한 날
 function dayBox(T,top,first=firstDay()){
-  const x=LOG[T]||{},now=today(),miss=!x.n&&!x.v&&T<now&&T>=first,name=[x.n&&'진도 완료',x.v&&'복습 완료',miss&&'미완료',T===now&&'오늘'].filter(Boolean).join(', ');
+  const x=LOG[T]||{},now=today(),miss=!x.n&&!x.v&&!x.a&&T<now&&T>=first&&studyDay(T),name=[x.n&&'진도 완료',x.v&&'복습 완료',miss&&'미완료',T===now&&'오늘'].filter(Boolean).join(', ');
   const e=$('div',{className:'day',role:'img','aria-label':`${+ymd(T).slice(5,7)}월 ${+ymd(T).slice(8)}일 ${name}`});
   e.append(...(top?[$('small',{},top)]:[]),$('b',{className:[x.n&&'n',x.v&&'v',miss&&'miss',T===now&&'now'].filter(Boolean).join(' ')},$('span',{},String(+ymd(T).slice(8)))));return e}
 
@@ -110,28 +110,54 @@ function rate(c,g,now=Date.now()){ // g: 0 막힘, 1 버벅, 2 술술
   else n.v=Math.max(hard+1,Math.round((c.v+late/2)*c.e));
   n.d=T+n.v;return n;
 }
-const when=c=>{if(c.s!==2)return Math.round((c.d-Date.now())/MIN)+'분 뒤';const v=c.d-today();return v<30?v+'일 뒤':v<365?(v/30).toFixed(1).replace('.0','')+'달 뒤':(v/365).toFixed(1).replace('.0','')+'년 뒤'};
+const when=(c,d)=>{if(c.s!==2)return Math.round((c.d-Date.now())/MIN)+'분 뒤';const v=nextDay(d,c.d)-today();return v===1?'내일':v<30?v+'일 뒤':v<365?(v/30).toFixed(1).replace('.0','')+'달 뒤':(v/365).toFixed(1).replace('.0','')+'년 뒤'};
 
 /* ---------- 오늘 할 것 ---------- */
 const seen=()=>pack.dialogues.filter(d=>S[d.id]);
 const cards=()=>seen().flatMap(d=>d.lines.map(l=>({l,c:S[d.id].c[l.id]??{s:0,k:0,d:0,v:0,e:2.5,t:0}})));
-const fresh=()=>pack.dialogues.some(d=>S[d.id]?.day===today())?null:pack.dialogues.find(d=>!S[d.id]);
-// 한 주 = 대화 7개. 이번 주 대화는 매일 처음부터 누적해서 복습하고, 주가 바뀌면 지난주 것은 앵키 날짜에만 나온다
-const week=d=>d?Math.floor(d.n/7):-1;
-const current=()=>pack.dialogues.find(d=>S[d.id]?.day===today())||fresh();
-const upcoming=()=>{const c=current();return pack.dialogues.find(d=>!S[d.id]&&d!==c)};
-const label=d=>`${week(d)+1}주차 ${d.n%7+1}일째`;
+// 일주일에 대화 2개나 3개. 새 대화를 배우는 요일(월=0)이고, 빠진 날이 있으면 다음 평일에 이어서 배운다
+const START=Date.UTC(2026,11,28)/DAY,SLOTS={2:[0,2],3:[0,1,3]};
+const wday=T=>(T+3)%7,monday=T=>T-wday(T),studyDay=T=>T>=START&&wday(T)<5;
+const nextStudy=T=>{while(!studyDay(T))T++;return T};
+// 다 못 외운 대화는 다음 평일에 그날의 대화로 이어진다
+const undone=d=>d.lines.some(l=>(S[d.id].c[l.id]?.s??0)<2);
+const dayOf=d=>{const T=today(),x=S[d.id],a=Math.max(x.day,x.on||0);return a<T&&studyDay(T)&&undone(d)?T:a};
+const isToday=d=>!!S[d.id]&&dayOf(d)===today();
+// plan: [[몇 번째 대화부터, 일주일에 몇 개], …]. 속도를 바꿔도 지난 주 묶음은 그대로 둔다
+let plan=[[0,2]];
+const paceAt=n=>plan.findLast(x=>x[0]<=n)[1];
+function groups(){const out=[],N=pack.dialogues.length;for(let i=0;i<N;){const end=Math.min(i+paceAt(i),plan.find(x=>x[0]>i)?.[0]??N,N);out.push(pack.dialogues.slice(i,end));i=end}return out}
+const learned=T=>seen().filter(d=>monday(dayOf(d))===monday(T));
+const todo=()=>pack.dialogues.find(d=>!S[d.id]);
+const pace=T=>paceAt((learned(T)[0]||todo()||pack.dialogues.at(-1)).n);
+const newOn=T=>studyDay(T)&&!!todo()&&learned(T).length<SLOTS[pace(T)].filter(w=>w<=wday(T)).length;
+const fresh=()=>newOn(today())&&!pack.dialogues.some(isToday)?todo():null;
+// 금요일에는 이번 주 대화를 모두 복습한다. 일주일에 3개면 수요일에도 한다. 배운 다음 날 복습은 앵키 날짜로 나온다
+const again=(d,T)=>{const a=dayOf(d);return studyDay(T)&&a<T&&monday(a)===monday(T)&&(wday(T)===4||pace(T)===3&&wday(T)===2)};
+// 다음에 나오는 날. 주말에 걸리면 월요일로 미룬다
+const nextDay=(d,due)=>{const T=today();for(let t=T+1;t<due&&monday(t)===monday(T);t++)if(again(d,t))return t;return nextStudy(Math.max(due,T+1))};
+const week=d=>d?groups().findIndex(g=>g.includes(d)):-1;
+const current=()=>pack.dialogues.find(isToday)||fresh();
+const label=d=>`${week(d)+1}주차 ${groups()[week(d)].indexOf(d)+1}번째 대화`;
+const dateName=T=>`${+ymd(T).slice(5,7)}월 ${+ymd(T).slice(8)}일 ${'월화수목금토일'[wday(T)]}요일`;
 const order=(x,y)=>x.l.d.n-y.l.d.n||x.l.i-y.l.i;
-const due=x=>x.c.d<=today()||week(x.l.d)===week(current())&&today(x.c.t)<today();
+const due=x=>studyDay(today())&&(x.c.d<=today()||again(x.l.d,today())&&today(x.c.t)<today());
 // 오늘의 미션 둘: 'new' 오늘의 진도, 'rev' 누적 복습(하루 한도까지만). 한도에 걸리면 앵키 날짜가 된 문장이 먼저다
 const LIMITS=[20,35,50,0];let limit=35,mission=null,setAt=0;
-const takeLimit=x=>{if(x&&LIMITS.includes(x.limit)&&x.t>setAt){limit=x.limit;setAt=x.t}};
-const setLimit=v=>{limit=v;setAt=Date.now();const x={limit,t:setAt};try{localStorage.setItem('fr-talk-limit',JSON.stringify(x))}catch{}
-  if(db)chain=chain.then(()=>db.doc('cards/settings').set(x)).catch(()=>msg('복습 한도를 온라인에 저장하지 못했어요. 이 기기에는 저장됐어요.'))};
-const isNew=x=>S[x.l.d.id].day===today();
+const takeLimit=x=>{if(x&&LIMITS.includes(x.limit)&&x.t>setAt){limit=x.limit;setAt=x.t;if(Array.isArray(x.plan)&&x.plan[0]?.n===0)plan=x.plan.map(a=>[a.n,a.p])}};
+const setLimit=v=>{limit=v;setAt=Date.now();const x={limit,plan:plan.map(([n,p])=>({n,p})),t:setAt};try{localStorage.setItem('fr-talk-limit',JSON.stringify(x))}catch{}
+  if(db)chain=chain.then(()=>db.doc('cards/settings').set(x)).catch(()=>msg('설정을 온라인에 저장하지 못했어요. 이 기기에는 저장됐어요.'))};
+// 이미 시작한 주는 그대로 두고, 그다음 묶음부터 새 속도로 바꾼다
+function setPace(p){
+  const n=todo()?.n;if(n==null)return;
+  const at=groups().map(g=>g[0].n).find(i=>i>=n)??pack.dialogues.length;
+  plan=plan.filter(x=>x[0]<at);if(!plan.length||plan.at(-1)[1]!==p)plan.push([at,p]);setLimit(limit);
+}
+const isNew=x=>isToday(x.l.d);
 const doneToday=()=>cards().filter(x=>!isNew(x)&&today(x.c.t)===today()).length;
 const dueAll=()=>cards().filter(x=>!isNew(x)&&x.c.s===2&&due(x)).sort((x,y)=>(y.c.d<=today())-(x.c.d<=today())||order(x,y));
 function queue(){
+  if(!studyDay(today()))return{lr:[],rv:[],nw:[],next:null,later:null};
   const now=Date.now(),a=cards().filter(x=>!mission||isNew(x)===(mission==='new')),by=(x,y)=>x.c.d-y.c.d;
   const lr=a.filter(x=>x.c.s===1||x.c.s===3).sort(by),rv=mission==='new'?[]:(limit?dueAll().slice(0,Math.max(0,limit-doneToday())):dueAll()).sort(order),nw=a.filter(x=>x.c.s===0);
   return{lr,rv,nw,next:lr.find(x=>x.c.d<=now)||rv[0]||null,later:nw[0]||lr[0]||null};
@@ -192,16 +218,22 @@ function home(){
   const sun=T-new Date(T*DAY).getUTCDay(),strip=B('',calendar,{id:'cal',className:'week','aria-label':'이번 주 인증, 누르면 인증 달력'});
   strip.append(...[...'일월화수목금토'].map((w,i)=>dayBox(sun+i,w)));
   const total=dueAll().length,rest=total-qr.rv.length,did=doneToday();
-  const nw=week(upcoming()),tm=cards().filter(x=>x.c.s===2&&(x.c.d<=T+1||week(x.l.d)===nw)).length;
+  const nx=nextStudy(T+1),off=!studyDay(T),tm=cards().filter(x=>x.c.s===2&&nextDay(x.l.d,x.c.d)===nx).length,recent=off||cur||wday(T)===4?null:learned(T).at(-1);
   const mis=(id,k,t,sub,left,f)=>{const b=B('',f,{id,disabled:!left});b.append($('small',{},k),$('strong',{},t),$('small',{},sub),$('span',{},left?'시작하기':'✓ 달성'));return $('div',{className:'mis'+(left?'':' ok')},b)};
   const lim=$('div',{className:'row'},...LIMITS.map(v=>{const b=B(v?v+'문장':'전부',()=>{setLimit(v);home()});if(v===limit){b.classList.add('on');b.setAttribute('aria-pressed','true')}return b}));
+  const opt=(id,k,t,d,f)=>{const b=B('',f,{id});b.append($('small',{},k),$('strong',{},t),$('small',{},`${d.n+1}. ${d.t}`),$('span',{},'시작하기'));return $('div',{className:'mis opt'},b)};
+  const want=plan.at(-1)[1],now=pace(T),paceBox=$('details',{className:'lim',id:'pace'},$('summary',{},`일주일에 배울 대화: ${want}개`+(todo()&&want!==now?' (다음 주부터)':'')),
+    $('div',{className:'row'},...[[2,'2개','월·수 새 대화'],[3,'3개','월·화·목 새 대화']].map(([p,t,sub])=>{const b=B(t,()=>{setPace(p);home();document.getElementById('pace').open=true},{disabled:!todo()});b.append($('small',{},sub));if(p===want){b.classList.add('on');b.setAttribute('aria-pressed','true')}return b})),
+    $('p',{className:'sub'},'나머지 평일에는 복습하고, 주말은 쉬어요.'));
   const box=$('details',{className:'lim'},$('summary',{},'하루 복습 한도: '+(limit?limit+'문장':'전부')),lim);
-  show($('div',{className:'top'},$('h1',{},nLeft+rLeft?'오늘의 미션':'오늘 미션 달성!'),B('인증 달력 보기',calendar,{id:'stamp'})),
+  show($('div',{className:'top'},$('h1',{},off?'쉬는 날이에요':nLeft+rLeft?'오늘의 미션':'오늘 미션 달성!'),B('인증 달력 보기',calendar,{id:'stamp'})),
     goals.length?$('div',{className:'goal'},$('p',{},'오늘 달성 ',$('b',{},`${hit} / ${goals.length}`)),$('progress',{max:goals.length,value:hit,'aria-label':'오늘 달성'})):null,strip,
-    nLeft+rLeft?null:$('p',{},`내일 복습할 문장은 ${limit?Math.min(limit,tm):tm}개예요.`+(pack.dialogues.every(d=>S[d.id])?' 대화는 모두 배웠고, 이제 복습만 나와요.':' 새 대화도 하나 나와요.')),
+    nLeft+rLeft?null:$('p',{},T<START?`${dateName(START)}에 시작해요. 그 전에도 듣기·섀도잉과 토크는 할 수 있어요.`:`다음 학습은 ${dateName(nx)}이에요. 복습할 문장은 ${limit?Math.min(limit,tm):tm}개예요.`+(newOn(nx)?' 새 대화도 하나 나와요.':todo()?'':' 대화는 모두 배웠고, 이제 복습만 나와요.')),
     cur?mis('new','오늘의 진도 · '+label(cur),`${cur.n+1}. ${cur.t}`,nLeft?(f?`새 문장 ${nLeft}개`:`남은 문장 ${nLeft}개`):'오늘 대화를 다 외웠어요',nLeft,()=>go('new')):null,
-    seen().some(d=>S[d.id].day<T)?mis('rev','지난 대화',`누적 복습`,rLeft?`오늘 남은 ${rLeft}문장`+(did?` · 끝낸 ${did}문장`:'')+(rest?` · 다음으로 미룬 ${rest}문장`:''):did?`오늘 ${did}문장을 복습했어요`+(rest?` · 다음으로 미룬 ${rest}문장`:''):'오늘은 복습할 문장이 없어요',rLeft,()=>go('rev')):null,
-    box,
+    !off&&seen().some(d=>!isToday(d))?mis('rev','지난 대화',`누적 복습`,rLeft?`오늘 남은 ${rLeft}문장`+(did?` · 끝낸 ${did}문장`:'')+(rest?` · 다음으로 미룬 ${rest}문장`:''):did?`오늘 ${did}문장을 복습했어요`+(rest?` · 다음으로 미룬 ${rest}문장`:''):'오늘은 복습할 문장이 없어요',rLeft,()=>go('rev')):null,
+    recent?opt('ear2','한 번 더 연습 (안 해도 돼요)','섀도잉',recent,()=>{ear=recent;shadow=true;listen()}):null,
+    recent&&TALK[recent.id]?opt('lht2','한 번 더 연습 (안 해도 돼요)','Let\'s have a talk',recent,()=>talk(recent,0,home)):null,
+    box,paceBox,
     $('h2',{className:'wk',id:'all'},`전체 진도 · 대화 ${seen().length} / ${pack.dialogues.length}`),...weeks(track),
     db&&!up?B('비공개로 올리기',async e=>{e.target.disabled=true;await upload(pack).then(home,()=>{home();msg('다 올리지 못했어요. 다시 눌러 주세요.')})},{id:'up'}):null,
     fileButton(db?'대화 파일 바꾸기 (비공개로 올라가요)':'대화 파일 바꾸기','quiet'));tab('mis');
@@ -212,8 +244,8 @@ function step(){
   if(q.later)return card(q.later);
   home();
 }
-// 다음 복습 날. 이번 주 대화는 내일도 나온다
-const nextOf=x=>x.c.s!==2?'배우는 중':due(x)?'복습할 차례':week(x.l.d)===week(upcoming())?'다음 복습 내일':'다음 복습 '+when(x.c);
+// 다음 복습 날
+const nextOf=x=>x.c.s!==2?'배우는 중':due(x)?'복습할 차례':'다음 복습 '+when(x.c,x.l.d);
 // 인증 달력: 화면 위에 띄우고, 닫기 버튼이나 바깥을 누르면 닫는다
 function calendar(){
   const T=today(),first=firstDay(),at=k=>{const d=new Date(T*DAY);return Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+k,1)/DAY};let k=0;
@@ -233,7 +265,7 @@ function chart(){
 }
 // 대화 목록을 주마다 접어서 보여 준다. 지금 주만 펼쳐 둔다
 function weeks(row){
-  const ws=[],now=Math.max(0,week(current()||seen().at(-1)));pack.dialogues.forEach(d=>(ws[week(d)]??=[]).push(d));
+  const ws=groups(),now=Math.max(0,week(current()||seen().at(-1)));
   return ws.map((w,i)=>$('details',{className:'lim',open:i===now},$('summary',{},`${i+1}주차 · 배운 대화 ${w.filter(d=>S[d.id]).length} / ${w.length}`),$('ul',{className:'lines'},...w.map(row))));
 }
 const line=(d,sub,f)=>{const b=B('',f);b.append($('strong',{},`${d.n+1}. ${d.t}`),$('small',{},sub));return $('li',{className:S[d.id]?'had':d===current()?'now':''},b)};
@@ -306,8 +338,8 @@ function card({l,c}){
     // 원본과 내 녹음을 한 번씩만 들려주고 멈춘다. 재생 중에 다시 누르면 멈춘다
     if(alt)play(url(l),{rate:speed,then:()=>play(mine,{then:()=>{alt=false;draw()}})});else hush();draw()},{id:'ab'});
   const gs=['막힘','버벅','술술'].map((t,g)=>B('',()=>{pick=g;draw()}));
-  const nx=B('다음',()=>{S[l.d.id].c[l.id]=rate(S[l.d.id].c[l.id]??c,pick);save(l.d.id);logRate(l.id,pick);step()},{className:'main',id:'next'});
-  const nw=week(upcoming()),soon=n=>n.s===2&&week(l.d)===nw?'내일':when(n);
+  const nx=B('다음',()=>{const s=S[l.d.id];if(isToday(l.d)&&s.day<today())s.on=today();S[l.d.id].c[l.id]=rate(S[l.d.id].c[l.id]??c,pick);save(l.d.id);logRate(l.id,pick);step()},{className:'main',id:'next'});
+  const soon=n=>when(n,l.d);
   const on=m=>{mode=m;draw();if(m==='done'&&want){want=false;hear()}};
   function draw(){
     ans.replaceChildren(...(open?[$('b',{lang:'fr'},l.fr),'누르면 다시 들려요']:['눌러서 프랑스어 확인']));
