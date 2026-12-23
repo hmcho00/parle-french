@@ -1,7 +1,10 @@
 {
 const $=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,b]of Object.entries(p))a in e?e[a]=b:e.setAttribute(a,b);e.append(...k.filter(x=>x!=null));return e};
 const app=document.getElementById('app'),msg=t=>document.getElementById('msg').textContent=t||'';
-const show=(...n)=>{app.replaceChildren(...n.filter(Boolean));scrollTo(0,0)};
+// 탭 네 개. 첫 화면들에서만 보이고, 카드나 말하기를 하는 동안에는 숨긴다
+const nav=document.getElementById('tabs');let halt=null;
+const show=(...n)=>{halt?.();halt=null;nav.hidden=true;app.replaceChildren(...n.filter(Boolean));scrollTo(0,0)};
+const tab=id=>{nav.hidden=false;nav.replaceChildren(...[['mis','오늘의 미션',home],['ear','듣기·섀도잉',listen],['lht','토크',talks],['eval','진도 평가',stats]].map(([k,t,f])=>{const b=$('button',{type:'button',id:'t-'+k,onclick:()=>{msg('');f()}},t);if(k===id)b.setAttribute('aria-current','page');return b}))};
 const MIN=6e4,DAY=864e5;
 // 하루는 앵키처럼 새벽 4시에 바뀐다
 const today=(t=Date.now())=>{const d=new Date(t-4*36e5);return Math.round(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/DAY)};
@@ -68,7 +71,8 @@ function tally(){const T=today(),x=left(),a=LOG[T]??={r:{}},was=[a.n,a.v,a.a].jo
   if(!x.n&&current())a.n=1;if(!x.v&&doneToday())a.v=1;if(!x.n&&!x.v)a.a=1;return[a.n,a.v,a.a].join()!==was}
 // 그날 말한 문장 수. 기록이 생기기 전에 한 것은 문장의 마지막 날짜로 채운다
 const said=T=>new Set([...Object.keys(LOG[T]?.r||{}),...cards().filter(x=>x.c.t>1&&today(x.c.t)===T).map(x=>x.l.id)]).size;
-const lastMark=()=>{const o={};for(const T in LOG)for(const k in LOG[T].r)if(!o[k]||LOG[T].r[k][1]>o[k][1])o[k]=LOG[T].r[k];return o};
+// 문장마다 그날까지 마지막으로 고른 표시
+const lastMark=(upTo=today())=>{const o={};for(const T in LOG)if(+T<=upTo)for(const k in LOG[T].r)if(!o[k]||LOG[T].r[k][1]>o[k][1])o[k]=LOG[T].r[k];return o};
 const dayState=T=>{const x=LOG[T];return x?.a?'all':x&&(x.n||x.v||Object.keys(x.r).length)||said(T)?'some':''};
 const firstDay=()=>Math.min(today(),...Object.keys(LOG).map(Number),...Object.values(S).filter(x=>x.c).map(x=>x.day));
 const NAMES={all:'달성',some:'일부만 함',miss:'못 한 날'};
@@ -173,25 +177,22 @@ function home(){
   const T=today(),cur=current(),go=m=>{mission=m;step()};
   const{f,qr,n:nLeft,v:rLeft}=left();if(tally())saveLog(logId(T));
   const hasRev=rLeft||doneToday(),goals=[...(cur?[nLeft]:[]),...(hasRev?[rLeft]:[])],hit=goals.filter(x=>!x).length;
-  const mon=T-(new Date(T*DAY).getUTCDay()+6)%7,strip=B('',()=>overview(),{id:'cal',className:'week','aria-label':'이번 주 달성 기록, 누르면 달력'});
+  const mon=T-(new Date(T*DAY).getUTCDay()+6)%7,month=$('div',{hidden:true}),strip=B('',()=>{if(!month.firstChild)month.append(calendar());month.hidden=!month.hidden;strip.setAttribute('aria-expanded',!month.hidden)},{id:'cal',className:'week','aria-expanded':'false','aria-label':'이번 주 달성 기록, 누르면 달력'});
   strip.append(...[...'월화수목금토일'].map((w,i)=>dayBox(mon+i,w)));
   const total=dueAll().length,rest=total-qr.rv.length,did=doneToday();
   const nw=week(upcoming()),tm=cards().filter(x=>x.c.s===2&&(x.c.d<=T+1||week(x.l.d)===nw)).length;
   const mis=(id,k,t,sub,left,f)=>{const b=B('',f,{id,disabled:!left});b.append($('small',{},k),$('strong',{},t),$('small',{},sub),$('span',{},left?'시작하기':'✓ 달성'));return $('div',{className:'mis'+(left?'':' ok')},b)};
-  const talkDay=c=>{const d=c&&S[c.id]?c:seen().at(-1)||c;return d&&TALK[d.id]?d:null};
-  const talkCard=d=>{const n=talkDone(d),b=B('',()=>talk(d),{id:'talk'});b.append($('small',{},'선택 · 안 해도 돼요'),$('strong',{},'Let\'s have a talk'),$('small',{},TALK[d.id][0][1]),$('span',{},n?'이어서 연습하기':'말해 보기'));return $('div',{className:'mis opt'},b)};
   const lim=$('div',{className:'row'},...LIMITS.map(v=>{const b=B(v?v+'문장':'전부',()=>{setLimit(v);home()});if(v===limit){b.classList.add('on');b.setAttribute('aria-pressed','true')}return b}));
   const box=$('details',{className:'lim'},$('summary',{},'하루 복습 한도: '+(limit?limit+'문장':'전부')),lim);
   show($('h1',{},nLeft+rLeft?'오늘의 미션':'오늘 미션 달성!'),
-    goals.length?$('div',{className:'goal'},$('p',{},'오늘 달성 ',$('b',{},`${hit} / ${goals.length}`)),$('progress',{max:goals.length,value:hit,'aria-label':'오늘 달성'})):null,strip,
+    goals.length?$('div',{className:'goal'},$('p',{},'오늘 달성 ',$('b',{},`${hit} / ${goals.length}`)),$('progress',{max:goals.length,value:hit,'aria-label':'오늘 달성'})):null,strip,month,
     nLeft+rLeft?null:$('p',{},`내일 복습할 문장은 ${limit?Math.min(limit,tm):tm}개예요.`+(pack.dialogues.every(d=>S[d.id])?' 대화는 모두 배웠고, 이제 복습만 나와요.':' 새 대화도 하나 나와요.')),
     cur?mis('new','오늘의 진도 · '+label(cur),`${cur.n+1}. ${cur.t}`,nLeft?(f?`새 문장 ${nLeft}개`:`남은 문장 ${nLeft}개`):'오늘 대화를 다 외웠어요',nLeft,()=>go('new')):null,
     seen().some(d=>S[d.id].day<T)?mis('rev','지난 대화',`누적 복습`,rLeft?`오늘 남은 ${rLeft}문장`+(did?` · 끝낸 ${did}문장`:'')+(rest?` · 다음으로 미룬 ${rest}문장`:''):did?`오늘 ${did}문장을 복습했어요`+(rest?` · 다음으로 미룬 ${rest}문장`:''):'오늘은 복습할 문장이 없어요',rLeft,()=>go('rev')):null,
-    talkDay(cur)?talkCard(talkDay(cur)):null,
     box,
-    B(`전체 진도 보기 (대화 ${seen().length} / ${pack.dialogues.length})`,overview,{id:'all'}),
+    $('h2',{className:'wk',id:'all'},`전체 진도 · 대화 ${seen().length} / ${pack.dialogues.length}`),...weeks(track),
     db&&!up?B('비공개로 올리기',async e=>{e.target.disabled=true;await upload(pack).then(home,()=>{home();msg('다 올리지 못했어요. 다시 눌러 주세요.')})},{id:'up'}):null,
-    fileButton(db?'대화 파일 바꾸기 (비공개로 올라가요)':'대화 파일 바꾸기','quiet'));
+    fileButton(db?'대화 파일 바꾸기 (비공개로 올라가요)':'대화 파일 바꾸기','quiet'));tab('mis');
 }
 function step(){
   const q=queue();if(q.next)return card(q.next);
@@ -214,22 +215,41 @@ function chart(){
   const T=today(),ds=Array.from({length:7},(_,i)=>T-6+i),n=ds.map(said),top=Math.max(1,...n);
   return $('div',{className:'bars',id:'bars'},...ds.map((t,i)=>{const b=$('i');b.style.height=Math.round(n[i]/top*90)+'px';return $('div',{},$('b',{},String(n[i])),b,$('small',{},t===T?'오늘':'일월화수목금토'[new Date(t*DAY).getUTCDay()]))}));
 }
-function overview(){
-  dropRec();hush();const last=lastMark();
-  const cs=cards(),total=pack.dialogues.reduce((n,d)=>n+d.lines.length,0),old=cs.filter(x=>x.c.s===2&&x.c.v>=21).length,done=cs.filter(x=>x.c.s===2).length,cur=current();
-  // 문장마다 마지막에 고른 표시의 비율
-  const marks=my=>{const g=[2,1,0].map(v=>my.filter(x=>last[x.l.id]?.[0]===v).length),none=my.length-g[0]-g[1]-g[2],all=[['술술',g[0],'p2'],['버벅',g[1],'p1'],['막힘',g[2],'p0'],['표시 전',none,'']].filter(x=>x[1]);
-    return $('span',{className:'mk'},$('span',{className:'bar'},...all.map(([,n,c])=>{const e=$('i',{className:c});e.style.flexGrow=n;return e})),$('small',{},all.map(([t,n])=>t+' '+n).join(' · ')))};
-  const talks=pack.dialogues.reduce((n,d)=>n+talkDone(d),0),asks=pack.dialogues.reduce((n,d)=>n+(TALK[d.id]?.length||0),0);
-  const row=d=>{const my=cs.filter(x=>x.l.d===d),n=my.filter(x=>x.c.s===2).length;
-    const st=!my.length?(d===cur?'오늘 배울 대화':'아직 안 배움'):n<my.length?`배우는 중 · ${n} / ${my.length}문장`:'배움 · '+nextOf(my.find(due)||my.reduce((a,b)=>a.c.d<=b.c.d?a:b));
-    const b=B('',()=>lesson(d,true));b.append($('strong',{},`${d.n+1}. ${d.t}`),$('small',{},st),...(my.length?[marks(my)]:[]));return $('li',{className:my.length?'had':d===cur?'now':''},b)};
-  const ws=[];pack.dialogues.forEach(d=>(ws[week(d)]??=[]).push(d));
-  show(B('처음으로',home,{id:'home'}),$('h1',{},'전체 진도'),calendar(),$('h2',{className:'wk'},'최근 7일 동안 말한 문장'),chart(),$('h2',{className:'wk'},'지금까지'),
+// 대화 목록을 주마다 접어서 보여 준다. 지금 주만 펼쳐 둔다
+function weeks(row){
+  const ws=[],now=Math.max(0,week(current()||seen().at(-1)));pack.dialogues.forEach(d=>(ws[week(d)]??=[]).push(d));
+  return ws.map((w,i)=>$('details',{className:'lim',open:i===now},$('summary',{},`${i+1}주차 · 배운 대화 ${w.filter(d=>S[d.id]).length} / ${w.length}`),$('ul',{className:'lines'},...w.map(row))));
+}
+const line=(d,sub,f)=>{const b=B('',f);b.append($('strong',{},`${d.n+1}. ${d.t}`),$('small',{},sub));return $('li',{className:S[d.id]?'had':d===current()?'now':''},b)};
+function track(d){
+  const my=cards().filter(x=>x.l.d===d),n=my.filter(x=>x.c.s===2).length;
+  return line(d,!my.length?(d===current()?'오늘 배울 대화':'아직 안 배움'):n<my.length?`배우는 중 · ${n} / ${my.length}문장`:'배움 · '+nextOf(my.find(due)||my.reduce((a,b)=>a.c.d<=b.c.d?a:b)),()=>lesson(d,home));
+}
+// 듣기·섀도잉 탭: 오늘 대화가 먼저 나오고, 다른 대화로 바꿀 수 있다. 진도에는 영향이 없다
+let ear=null;
+function listen(){lesson(ear||current()||seen().at(-1)||pack.dialogues[0],listen)}
+function talks(){
+  dropRec();hush();const c=current(),d=c&&TALK[c.id]?c:seen().filter(d=>TALK[d.id]).at(-1),all=pack.dialogues.filter(d=>TALK[d.id]);
+  const top=d&&B('',()=>talk(d,0,talks),{id:'talk'});top?.append($('small',{},`오늘의 주제 · ${d.n+1}. ${d.t}`),$('strong',{lang:'fr'},TALK[d.id][0][0]),$('small',{},TALK[d.id][0][1]),$('span',{},talkDone(d)?'이어서 연습하기':'말해 보기'));
+  show($('h1',{},'Let\'s have a talk'),$('p',{className:'sub'},'대화 주제로 내 이야기를 말하고, 글로 쓰고, 고친 문장을 연습해요. 안 해도 미션은 달성돼요.'),
+    top?$('div',{className:'mis'},top):null,$('h2',{className:'wk',id:'talks'},`전체 주제 · 질문 ${all.reduce((n,d)=>n+talkDone(d),0)} / ${all.reduce((n,d)=>n+TALK[d.id].length,0)}`),
+    ...weeks(d=>TALK[d.id]?line(d,talkDone(d)?`질문 ${talkDone(d)} / ${TALK[d.id].length} 해 봄`:TALK[d.id][0][1],()=>talk(d,0,talks)):''));tab('lht');
+}
+// 술술, 버벅, 막힘 비율 막대
+function marks(ids,last){
+  const g=[2,1,0].map(v=>ids.filter(id=>last[id]?.[0]===v).length),all=[['술술',g[0],'p2'],['버벅',g[1],'p1'],['막힘',g[2],'p0'],['표시 전',ids.length-g[0]-g[1]-g[2],'']].filter(x=>x[1]);
+  return $('span',{className:'mk'},$('span',{className:'bar'},...all.map(([,n,c])=>{const e=$('i',{className:c});e.style.flexGrow=n;return e})),$('small',{},all.map(([t,n])=>t+' '+n).join(' · ')));
+}
+function stats(){
+  dropRec();hush();
+  const cs=cards(),T=today(),total=pack.dialogues.reduce((n,d)=>n+d.lines.length,0),old=cs.filter(x=>x.c.s===2&&x.c.v>=21).length,done=cs.filter(x=>x.c.s===2).length,last=lastMark();
+  const past=[['지금',0],['3일 전',3],['7일 전',7]].map(([t,n])=>{const m=lastMark(T-n),ids=Object.keys(m);return $('div',{className:'then'},$('b',{},t),ids.length?marks(ids,m):$('small',{},'기록이 없어요'))});
+  show($('h1',{},'진도 평가'),
     $('div',{className:'big'},...[['배운 대화',`${seen().length}/${pack.dialogues.length}`],['외운 문장',`${done}/${total}`],['오래 기억',String(old)]].map(([a,b])=>$('div',{},$('b',{},b),a))),
-    $('p',{className:'sub'},'오래 기억은 복습 간격이 21일을 넘은 문장이에요. 대화를 누르면 다시 보고 들을 수 있고, 복습 날짜는 바뀌지 않아요.'),
-    asks?$('p',{id:'talks'},'Let\'s have a talk: ',$('b',{},`${talks} / ${asks}`),' 질문을 해 봤어요.'):null,
-    ...ws.flatMap((w,i)=>[$('h2',{className:'wk'},`${i+1}주차`),$('ul',{className:'lines'},...w.map(row))]));
+    $('p',{className:'sub'},'오래 기억은 복습 간격이 21일을 넘은 문장이에요.'),
+    $('h2',{className:'wk'},'최근 7일 동안 말한 문장'),chart(),
+    $('h2',{className:'wk'},'술술, 버벅, 막힘 변화'),$('div',{className:'panel',id:'past'},...past),
+    $('h2',{className:'wk'},'대화별 평가'),seen().length?$('div',{className:'panel',id:'each'},...seen().map(d=>$('div',{className:'then'},$('b',{},`${d.n+1}. ${d.t}`),marks(d.lines.map(l=>l.id),last)))):$('p',{className:'sub'},'첫 대화를 배우면 여기에 나와요.'));tab('eval');
 }
 function lesson(d,look){
   dropRec();hush();
@@ -247,10 +267,12 @@ function lesson(d,look){
   const pl=B('전체 듣기 시작',()=>pl.dataset.on?stop():go(),{id:'play',className:'main'});
   const pick=(name,list,get,set)=>{const bs=list.map(([v,t])=>B(t,()=>{set(v);bs.forEach((b,i)=>b.classList.toggle('on',list[i][0]===v));if(pl.dataset.on)go()}));bs.forEach((b,i)=>b.classList.toggle('on',list[i][0]===get));return $('div',{className:'row',role:'group','aria-label':name},...bs)};
   const player=$('div',{className:'player'},pick('방식',[[false,'리스닝'],[true,'섀도잉']],shadow,v=>shadow=v),pick('반복',[1,2,3,4,5].map(v=>[v,v+'회']),times,v=>times=v),pick('속도',[.5,.7,1].map(v=>[v,'x'+v.toFixed(1)]),speed,v=>speed=v),pl);
-  show(look?B('전체 진도로',()=>{stop();overview()},{id:'list'}):null,$('p',{className:'sub'},(look?'':'오늘의 새 대화 · ')+label(d)),$('h1',{},d.t),player,
+  const inTab=look===listen,sel=inTab?$('select',{id:'which','aria-label':'대화 고르기',onchange:()=>{ear=pack.dialogues[sel.value];listen()}},...pack.dialogues.map(x=>$('option',{value:String(x.n),selected:x===d},`${x.n+1}. ${x.t}${x===current()?' (오늘)':''}`))):null;
+  show(inTab?sel:look?B('돌아가기',()=>{stop();look()},{id:'list'}):null,$('p',{className:'sub'},(look?'':'오늘의 새 대화 · ')+label(d)),$('h1',{},d.t),player,
     $('ul',{className:'lines'},...d.lines.map(l=>$('li',{},B('',()=>{stop();play(url(l),{rate:speed})},{})))),
-    look&&TALK[d.id]?B('Let\'s have a talk'+(talkDone(d)?' ✓':''),()=>{stop();talk(d,0,()=>lesson(d,true))},{id:'talk'}):null,
+    look&&!inTab&&TALK[d.id]?B('Let\'s have a talk'+(talkDone(d)?' ✓':''),()=>{stop();talk(d,0,()=>lesson(d,look))},{id:'talk'}):null,
     look?null:B('문장 외우기 시작',()=>{stop();S[d.id]={day:today(),c:{}};d.lines.forEach(l=>S[d.id].c[l.id]={s:0,k:0,d:0,v:0,e:2.5,t:1});save(d.id);step()},{className:'main',id:'learn'}));
+  if(inTab)tab('ear');halt=stop;
   app.querySelectorAll('.lines button').forEach((b,i)=>{const l=d.lines[i];b.append($('small',{},l.w),$('b',{lang:'fr'},l.fr),l.ko);const x=look&&S[d.id]&&cards().find(x=>x.l===l);if(x)b.append($('small',{},nextOf(x)))});
 }
 function card({l,c}){
@@ -417,6 +439,6 @@ function talk(d,i=0,from=home){
   if(!good(p)&&m)try{p=await download(m);idb('readwrite',s=>s.put(p,'pack')).catch(()=>{})}catch{msg('올려 둔 대화를 불러오지 못했어요. 새로고침해 주세요.')}
   await talkLoad();
   const tb=backTalk();
-  if(good(p)){persist();usePack(p);const td=tb&&p.dialogues.find(d=>d.id===tb.d);if(td&&TALK[td.id]){home();return talk(td,tb.i)}const b=back();if(b){mission=isNew(b)?'new':'rev';card(b);msg('하던 문장으로 돌아왔어요. ‘녹음 시작’을 한 번 더 눌러 주세요.')}else home()}else setup();
+  if(good(p)){persist();usePack(p);const td=tb&&p.dialogues.find(d=>d.id===tb.d);if(td&&TALK[td.id])return talk(td,tb.i,talks);const b=back();if(b){mission=isNew(b)?'new':'rev';card(b);msg('하던 문장으로 돌아왔어요. ‘녹음 시작’을 한 번 더 눌러 주세요.')}else home()}else setup();
 })();
 }
