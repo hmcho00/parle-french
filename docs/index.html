@@ -9,8 +9,26 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css" id="style">
+<script>
+// 열 때마다 서버에 새 버전이 있는지 묻고, 바뀐 파일은 새 주소로 받는다. 브라우저가 옛 파일을 보여 주지 않게 한다.
+// 답이 없거나 3초가 넘으면 기기에 있는 파일로 연다
+const latest = async (file) => {
+  try {
+    const r = await fetch(file, { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(3000) });
+    const v = r.ok && (r.headers.get('etag') || '').replace(/[^\w-]/g, '');
+    return v ? file + '?v=' + v : file;
+  } catch { return file; }
+};
+window.versions = Object.fromEntries(['style.css', 'cloud.js', 'app.js'].map((f) => [f, latest(f)]));
+versions['style.css'].then((u) => {
+  if (u === 'style.css') return;
+  const old = document.getElementById('style');
+  const fresh = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: u, onload: () => old.remove() });
+  old.after(fresh);
+});
+</script>
 </head>
 <body><nav id="tabs" aria-label="메뉴" hidden></nav><main><div id="app"><p>불러오는 중…</p></div><p id="msg" role="status"></p><button type="button" id="out" hidden>로그아웃</button></main>
-<script type="module" src="cloud.js"></script>
+<script>versions['cloud.js'].then((u) => document.body.append(Object.assign(document.createElement('script'), { type: 'module', src: u })));</script>
 </body></html>
