@@ -30,7 +30,7 @@
 
 ## 지금 상태
 
-코드는 완성했고, 실제 Firebase 연결을 준비하고 있습니다. `src/config.js`와 `firestore.rules`에는 아직 시험용 값이 들어 있어서 로그인은 되지 않습니다.
+실제 Firebase에 연결했습니다. 주소는 https://hmcho00.github.io/parle-french/ 이고, 주인 계정으로만 열립니다. `firestore.rules`의 `OWNER_UID` 자리에는 Firebase 콘솔에서 주인의 UID를 넣어 씁니다.
 
 ## 이 저장소에 없는 것
 
