@@ -219,8 +219,8 @@ function calendar(){
   const T=today(),first=firstDay(),at=k=>{const d=new Date(T*DAY);return Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+k,1)/DAY};let k=0;
   const body=$('div'),box=$('dialog',{id:'month','aria-label':'인증 현황',onclick:e=>{if(e.target===box)box.close()},onclose:()=>box.remove()});
   const draw=()=>{const a=at(k),z=at(k+1);
-    const go=(t,n,off)=>B(t,()=>{k+=n;draw()},{disabled:off,'aria-label':n<0?'지난달':'다음 달'});
-    body.replaceChildren($('div',{className:'mon'},go('‹',-1,a<=first),$('b',{},`${ymd(a).slice(0,4)}년 ${+ymd(a).slice(5,7)}월`),go('›',1,k>=0)),
+    const go=(t,n)=>B(t,()=>{k+=n;draw();body.querySelector(n<0?'button':'button:last-child').focus()},{'aria-label':n<0?'지난달':'다음 달'});
+    body.replaceChildren($('div',{className:'mon'},go('‹',-1),$('b',{},`${ymd(a).slice(0,4)}년 ${+ymd(a).slice(5,7)}월`),go('›',1)),
       $('div',{className:'cal'},...[...'일월화수목금토'].map(w=>$('small',{},w)),...Array.from({length:new Date(a*DAY).getUTCDay()},()=>$('i')),...Array.from({length:z-a},(_,i)=>dayBox(a+i,'',first))))};
   draw();
   box.append($('div',{className:'in'},$('div',{className:'top'},$('h2',{},'인증 현황'),B('✕',()=>box.close(),{id:'shut','aria-label':'닫기'})),body,
