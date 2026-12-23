@@ -36,7 +36,7 @@ const ERRORS = {
   'auth/too-many-requests': '여러 번 틀려서 잠시 막혔어요. 조금 있다가 다시 해 주세요.',
 };
 // Firebase는 이메일 모양의 아이디만 받는다. 아이디만 치면 뒤쪽을 붙여 준다
-const email = (id) => (id.includes('@') ? id : `${id}@parle-french.firebaseapp.com`);
+const email = (id) => (id.includes('@') ? id : `${id}@parle.test`);
 
 function login() {
   const form = Object.assign(document.createElement('form'), { id: 'login' });
