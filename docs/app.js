@@ -29,7 +29,16 @@ async function loadProgress(){
   if(!window.cloud?.use)return;
   const d=await Promise.race([cloud.use('db').catch(()=>null),new Promise(r=>setTimeout(r,1e4,null))]);
   if(!d){msg('진도를 다른 기기와 맞추지 못했어요. 지금은 이 기기에만 저장돼요.');return}
-  try{
+  try{await connect(d)}catch(e){why=e?.code||'timeout';msg('온라인 진도를 아직 못 읽었어요. 이 기기에 저장하면서 계속 다시 연결해 볼게요.');later(d)}
+}
+let why=''; // 마지막으로 연결하지 못한 이유
+// 연결이 될 때까지 뒤에서 다시 해 본다. 되면 그동안 이 기기에 저장한 진도까지 맞춘다
+function later(d){setTimeout(()=>connect(d).then(async()=>{
+    if(!pack)return location.reload();
+    await Promise.all([talkLoad(),checkUp()]);msg('진도를 온라인과 맞췄어요.');
+    if(!nav.hidden&&document.getElementById('t-mis')?.getAttribute('aria-current'))home();
+  },e=>{why=e?.code||'timeout';later(d)}),5e3)}
+async function connect(d){
     const q=await Promise.race([d.collection('cards').get(),new Promise((_,n)=>setTimeout(n,1e4))]);
     const got={};q.docs.forEach(x=>{got[x.id]=JSON.stringify(x.data());merge(x.id,x.data());if(x.id==='settings')takeLimit(x.data());if(x.id.startsWith('log-'))takeLog(x.data())});
     db=d;keep();
@@ -37,7 +46,6 @@ async function loadProgress(){
     keepLog();
     for(const k in S){const g=got[k]&&JSON.parse(got[k]);if(!g||Object.keys(S[k].c).some(c=>!g.c[c]||g.c[c].t<S[k].c[c].t))save(k)}
     d.collection('cards').onSnapshot(q=>{q.docs.forEach(x=>{merge(x.id,x.data());if(x.id.startsWith('log-'))takeLog(x.data())});keep();keepLog()},()=>{});
-  }catch{msg('저장된 진도를 읽지 못했어요. 지금은 이 기기에만 저장돼요.')}
 }
 
 /* ---------- 대화 파일을 이 앱의 비공개 저장소에 올리고 내려받기(소유자만 읽고 쓴다) ---------- */
@@ -46,7 +54,7 @@ const persist=()=>navigator.storage?.persist?.().catch(()=>false);
 let up=false; // 저장소에 대화 파일이 다 올라가 있는지
 const PART=2e5,part=i=>db.doc('pack/p'+String(i).padStart(3,'0'));
 const twice=async f=>{try{return await f()}catch{await new Promise(r=>setTimeout(r,1500));return f()}};
-const checkUp=async()=>{if(!db)return null;try{const m=await db.doc('pack/meta').get();up=m.exists;return m.exists?m.data():null}catch{return null}};
+const checkUp=async()=>{if(!db)return null;try{const m=await db.doc('pack/meta').get();up=m.exists;return m.exists?m.data():null}catch(e){why=e?.code||'error';return false}};
 async function upload(p){
   const t=JSON.stringify({app:p.app,dialogues:p.dialogues.map(d=>({id:d.id,t:d.t,lines:d.lines.map(({id,w,ko,fr,a})=>({id,w,ko,fr,a}))}))}),n=Math.ceil(t.length/PART);
   for(let i=0;i<n;i++){msg(`비공개로 올리는 중… ${Math.round(i/n*100)}% (창을 닫지 마세요)`);await twice(()=>part(i).set({s:t.slice(i*PART,(i+1)*PART)}))}
@@ -171,6 +179,8 @@ function fileButton(label,cls){
     catch{msg('대화 파일이 아니에요. ‘프랑스어_대화파일.json’을 골라 주세요.')}};
   return $('label',{className:'file '+cls},label,i);
 }
+// 연결이 안 되면 온라인에 파일이 있는지 알 수 없으니, 파일을 고르라고 하지 않는다
+function slow(){show($('h1',{},'연결을 기다리고 있어요'),$('p',{},why==='permission-denied'?'저장소가 막혀 있어요. Firebase의 Firestore 규칙을 확인해 주세요.':'인터넷이 느리거나 끊겼어요. 연결되면 저절로 열려요. Wi-Fi로 바꿔 보셔도 좋아요.'),$('p',{className:'sub'},'이유: '+why),B('다시 해 보기',()=>location.reload(),{id:'retry',className:'main'}))}
 function setup(){show($('h1',{},'대화 파일을 골라 주세요'),$('p',{},'대본과 원어민 음성이 든 파일이에요. 한 번만 고르면 나만 볼 수 있는 이 앱의 비공개 저장소에 올라가고, 다음부터는 어느 기기에서든 파일 없이 열려요.'),$('p',{className:'sub'},'파일 이름: 프랑스어_대화파일.json'),fileButton(db?'파일 골라서 비공개로 올리기':'파일 고르기','main'))}
 function home(){
   dropRec();hush();mission=null;
@@ -436,7 +446,8 @@ function talk(d,i=0,from=home){
 (async()=>{
   let [p]=await Promise.all([idb('readonly',s=>s.get('pack')).catch(()=>null),loadProgress()]);
   const m=await checkUp();
-  if(!good(p)&&m)try{p=await download(m);idb('readwrite',s=>s.put(p,'pack')).catch(()=>{})}catch{msg('올려 둔 대화를 불러오지 못했어요. 새로고침해 주세요.')}
+  if(!good(p)&&window.cloud&&(!db||m===false)){msg('');return slow()}
+  if(!good(p)&&m)try{p=await download(m);idb('readwrite',s=>s.put(p,'pack')).catch(()=>{})}catch(e){why=e?.code||'download';msg('');return slow()}
   await talkLoad();
   const tb=backTalk();
   if(good(p)){persist();usePack(p);const td=tb&&p.dialogues.find(d=>d.id===tb.d);if(td&&TALK[td.id])return talk(td,tb.i,talks);const b=back();if(b){mission=isNew(b)?'new':'rev';card(b);msg('하던 문장으로 돌아왔어요. ‘녹음 시작’을 한 번 더 눌러 주세요.')}else home()}else setup();
