@@ -22,7 +22,7 @@
 | 역할 | 사용한 것 |
 |---|---|
 | 화면 | HTML, CSS, JavaScript (프레임워크 없음) |
-| 로그인 | Firebase Authentication |
+| 로그인 | Firebase Authentication (구글 계정) |
 | 진도와 대화 파일 저장 | Cloud Firestore (주인만 읽고 쓰는 규칙). 대화 파일은 앱에서 직접 올리고, 기기에도 저장해 다시 받지 않음 |
 | 주소 | GitHub Pages |
 
