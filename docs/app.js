@@ -81,10 +81,12 @@ function tally(){const T=today(),x=left(),a=LOG[T]??={r:{}},was=[a.n,a.v,a.a].jo
 const said=T=>new Set([...Object.keys(LOG[T]?.r||{}),...cards().filter(x=>x.c.t>1&&today(x.c.t)===T).map(x=>x.l.id)]).size;
 // 문장마다 그날까지 마지막으로 고른 표시
 const lastMark=(upTo=today())=>{const o={};for(const T in LOG)if(+T<=upTo)for(const k in LOG[T].r)if(!o[k]||LOG[T].r[k][1]>o[k][1])o[k]=LOG[T].r[k];return o};
-const dayState=T=>{const x=LOG[T];return x?.a?'all':x&&(x.n||x.v||Object.keys(x.r).length)||said(T)?'some':''};
 const firstDay=()=>Math.min(today(),...Object.keys(LOG).map(Number),...Object.values(S).filter(x=>x.c).map(x=>x.day));
-const NAMES={all:'달성',some:'일부만 함',miss:'못 한 날'};
-function dayBox(T,top,first=firstDay()){const now=today(),st=dayState(T)||(T<now&&T>=first?'miss':''),e=$('div',{className:'day '+st+(T===now?' now':''),role:'img','aria-label':`${ymd(T).slice(5).replace('-','월 ')}일 ${NAMES[st]||(T===now?'오늘':'')}`});e.append($('small',{},top),$('b',{},{all:'✓',some:'△',miss:'×'}[st]||'·'));return e}
+// 인증 표시: 테두리는 진도, 안쪽 색은 복습, ×는 둘 다 못 한 날
+function dayBox(T,top,first=firstDay()){
+  const x=LOG[T]||{},now=today(),miss=!x.n&&!x.v&&T<now&&T>=first,name=[x.n&&'진도 완료',x.v&&'복습 완료',miss&&'미완료',T===now&&'오늘'].filter(Boolean).join(', ');
+  const e=$('div',{className:'day',role:'img','aria-label':`${+ymd(T).slice(5,7)}월 ${+ymd(T).slice(8)}일 ${name}`});
+  e.append(...(top?[$('small',{},top)]:[]),$('b',{className:[x.n&&'n',x.v&&'v',miss&&'miss',T===now&&'now'].filter(Boolean).join(' ')},$('span',{},String(+ymd(T).slice(8)))));return e}
 
 /* ---------- 앵키 규칙: 1분, 10분, 1일, 그다음은 간격 × 2.5 ---------- */
 const STEPS=[1,10];
@@ -187,15 +189,15 @@ function home(){
   const T=today(),cur=current(),go=m=>{mission=m;step()};
   const{f,qr,n:nLeft,v:rLeft}=left();if(tally())saveLog(logId(T));
   const hasRev=rLeft||doneToday(),goals=[...(cur?[nLeft]:[]),...(hasRev?[rLeft]:[])],hit=goals.filter(x=>!x).length;
-  const mon=T-(new Date(T*DAY).getUTCDay()+6)%7,month=$('div',{hidden:true}),strip=B('',()=>{if(!month.firstChild)month.append(calendar());month.hidden=!month.hidden;strip.setAttribute('aria-expanded',!month.hidden)},{id:'cal',className:'week','aria-expanded':'false','aria-label':'이번 주 달성 기록, 누르면 달력'});
-  strip.append(...[...'월화수목금토일'].map((w,i)=>dayBox(mon+i,w)));
+  const sun=T-new Date(T*DAY).getUTCDay(),strip=B('',calendar,{id:'cal',className:'week','aria-label':'이번 주 인증, 누르면 인증 달력'});
+  strip.append(...[...'일월화수목금토'].map((w,i)=>dayBox(sun+i,w)));
   const total=dueAll().length,rest=total-qr.rv.length,did=doneToday();
   const nw=week(upcoming()),tm=cards().filter(x=>x.c.s===2&&(x.c.d<=T+1||week(x.l.d)===nw)).length;
   const mis=(id,k,t,sub,left,f)=>{const b=B('',f,{id,disabled:!left});b.append($('small',{},k),$('strong',{},t),$('small',{},sub),$('span',{},left?'시작하기':'✓ 달성'));return $('div',{className:'mis'+(left?'':' ok')},b)};
   const lim=$('div',{className:'row'},...LIMITS.map(v=>{const b=B(v?v+'문장':'전부',()=>{setLimit(v);home()});if(v===limit){b.classList.add('on');b.setAttribute('aria-pressed','true')}return b}));
   const box=$('details',{className:'lim'},$('summary',{},'하루 복습 한도: '+(limit?limit+'문장':'전부')),lim);
-  show($('h1',{},nLeft+rLeft?'오늘의 미션':'오늘 미션 달성!'),
-    goals.length?$('div',{className:'goal'},$('p',{},'오늘 달성 ',$('b',{},`${hit} / ${goals.length}`)),$('progress',{max:goals.length,value:hit,'aria-label':'오늘 달성'})):null,strip,month,
+  show($('div',{className:'top'},$('h1',{},nLeft+rLeft?'오늘의 미션':'오늘 미션 달성!'),B('인증 달력 보기',calendar,{id:'stamp'})),
+    goals.length?$('div',{className:'goal'},$('p',{},'오늘 달성 ',$('b',{},`${hit} / ${goals.length}`)),$('progress',{max:goals.length,value:hit,'aria-label':'오늘 달성'})):null,strip,
     nLeft+rLeft?null:$('p',{},`내일 복습할 문장은 ${limit?Math.min(limit,tm):tm}개예요.`+(pack.dialogues.every(d=>S[d.id])?' 대화는 모두 배웠고, 이제 복습만 나와요.':' 새 대화도 하나 나와요.')),
     cur?mis('new','오늘의 진도 · '+label(cur),`${cur.n+1}. ${cur.t}`,nLeft?(f?`새 문장 ${nLeft}개`:`남은 문장 ${nLeft}개`):'오늘 대화를 다 외웠어요',nLeft,()=>go('new')):null,
     seen().some(d=>S[d.id].day<T)?mis('rev','지난 대화',`누적 복습`,rLeft?`오늘 남은 ${rLeft}문장`+(did?` · 끝낸 ${did}문장`:'')+(rest?` · 다음으로 미룬 ${rest}문장`:''):did?`오늘 ${did}문장을 복습했어요`+(rest?` · 다음으로 미룬 ${rest}문장`:''):'오늘은 복습할 문장이 없어요',rLeft,()=>go('rev')):null,
@@ -212,14 +214,18 @@ function step(){
 }
 // 다음 복습 날. 이번 주 대화는 내일도 나온다
 const nextOf=x=>x.c.s!==2?'배우는 중':due(x)?'복습할 차례':week(x.l.d)===week(upcoming())?'다음 복습 내일':'다음 복습 '+when(x.c);
+// 인증 달력: 화면 위에 띄우고, 닫기 버튼이나 바깥을 누르면 닫는다
 function calendar(){
-  const T=today(),first=firstDay(),box=$('div',{id:'month'}),at=k=>{const d=new Date(T*DAY);return Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+k,1)/DAY};let k=0;
-  const draw=()=>{const a=at(k),z=at(k+1),days=Array.from({length:z-a},(_,i)=>a+i),ok=days.filter(t=>dayState(t)==='all').length;
+  const T=today(),first=firstDay(),at=k=>{const d=new Date(T*DAY);return Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+k,1)/DAY};let k=0;
+  const body=$('div'),box=$('dialog',{id:'month','aria-label':'인증 현황',onclick:e=>{if(e.target===box)box.close()},onclose:()=>box.remove()});
+  const draw=()=>{const a=at(k),z=at(k+1);
     const go=(t,n,off)=>B(t,()=>{k+=n;draw()},{disabled:off,'aria-label':n<0?'지난달':'다음 달'});
-    box.replaceChildren($('div',{className:'mon'},go('‹',-1,a<=first),$('b',{},`${ymd(a).slice(0,4)}년 ${+ymd(a).slice(5,7)}월 · ${ok}일 달성`),go('›',1,k>=0)),
-      $('div',{className:'cal'},...[...'월화수목금토일'].map(w=>$('small',{},w)),...Array.from({length:(new Date(a*DAY).getUTCDay()+6)%7},()=>$('i')),...days.map(t=>dayBox(t,String(t-a+1),first))),
-      $('p',{className:'sub'},'✓ 그날 미션 모두 달성 · △ 일부만 · × 못 한 날'))};
-  draw();return box;
+    body.replaceChildren($('div',{className:'mon'},go('‹',-1,a<=first),$('b',{},`${ymd(a).slice(0,4)}년 ${+ymd(a).slice(5,7)}월`),go('›',1,k>=0)),
+      $('div',{className:'cal'},...[...'일월화수목금토'].map(w=>$('small',{},w)),...Array.from({length:new Date(a*DAY).getUTCDay()},()=>$('i')),...Array.from({length:z-a},(_,i)=>dayBox(a+i,'',first))))};
+  draw();
+  box.append($('div',{className:'in'},$('div',{className:'top'},$('h2',{},'인증 현황'),B('✕',()=>box.close(),{id:'shut','aria-label':'닫기'})),body,
+    $('p',{className:'key'},$('span',{},'○ 진도'),$('span',{},'● 복습'),$('span',{className:'x'},'× 미완료'))));
+  app.append(box);box.showModal();
 }
 function chart(){
   const T=today(),ds=Array.from({length:7},(_,i)=>T-6+i),n=ds.map(said),top=Math.max(1,...n);
