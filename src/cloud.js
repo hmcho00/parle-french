@@ -95,6 +95,6 @@ onAuthStateChanged(auth, async (user) => {
     if (err.code === 'permission-denied') return blocked();
   }
   const s = document.createElement('script');
-  s.src = 'app.js';
+  s.src = (await window.versions?.['app.js']) ?? 'app.js'; // index.html이 찾은 가장 새 파일
   document.body.append(s);
 });
