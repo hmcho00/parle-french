@@ -1,0 +1,7 @@
+node_modules/
+*.log
+.firebase/
+# 교재 자료와 개인 기록은 올리지 않는다
+*대화파일*
+*진도*.json
+*.mp3
