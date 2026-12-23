@@ -36,7 +36,7 @@ let why=''; // 마지막으로 연결하지 못한 이유
 function later(d){setTimeout(()=>connect(d).then(async()=>{
     if(!pack)return location.reload();
     await Promise.all([talkLoad(),checkUp()]);msg('진도를 온라인과 맞췄어요.');
-    if(!nav.hidden&&document.getElementById('t-mis')?.getAttribute('aria-current'))home();
+    if(document.getElementById('all'))home();
   },e=>{why=e?.code||'timeout';later(d)}),5e3)}
 async function connect(d){
     const q=await Promise.race([d.collection('cards').get(),new Promise((_,n)=>setTimeout(n,1e4))]);
@@ -282,7 +282,7 @@ function lesson(d,look){
     $('ul',{className:'lines'},...d.lines.map(l=>$('li',{},B('',()=>{stop();play(url(l),{rate:speed})},{})))),
     look&&!inTab&&TALK[d.id]?B('Let\'s have a talk'+(talkDone(d)?' ✓':''),()=>{stop();talk(d,0,()=>lesson(d,look))},{id:'talk'}):null,
     look?null:B('문장 외우기 시작',()=>{stop();S[d.id]={day:today(),c:{}};d.lines.forEach(l=>S[d.id].c[l.id]={s:0,k:0,d:0,v:0,e:2.5,t:1});save(d.id);step()},{className:'main',id:'learn'}));
-  if(inTab)tab('ear');halt=stop;
+  tab(inTab?'ear':'mis');halt=stop;
   app.querySelectorAll('.lines button').forEach((b,i)=>{const l=d.lines[i];b.append($('small',{},l.w),$('b',{lang:'fr'},l.fr),l.ko);const x=look&&S[d.id]&&cards().find(x=>x.l===l);if(x)b.append($('small',{},nextOf(x)))});
 }
 function card({l,c}){
@@ -313,7 +313,7 @@ function card({l,c}){
     nx.disabled=pick===null;
   }
   show(count,$('div',{className:'box'},$('div',{className:'ko'},$('small',{},prev?`${l.d.t} · 앞 문장: ${prev.ko}`:`${l.d.t} · 첫 문장`),l.ko),ans),
-    $('div',{className:'row'},...sp,lp),$('div',{className:'row'},rc,my,ab),$('div',{className:'row g'},...gs),$('div',{className:'row'},nx));
+    $('div',{className:'row'},...sp,lp),$('div',{className:'row'},rc,my,ab),$('div',{className:'row g'},...gs),$('div',{className:'row'},nx));tab('mis');
   draw();if(auto)startRec(on);
 }
 /* ---------- Let's have a talk: 대화 주제마다 내 이야기로 답하는 질문(새로 쓴 문장) ---------- */
@@ -439,7 +439,7 @@ function talk(d,i=0,from=home){
     $('h2',{},'메모'),memo,
     $('h2',{},'1. 말하고 녹음하기'),$('p',{className:'sub'},'틀려도 괜찮아요. 한 문장이면 충분해요.'),$('div',{className:'row'},rc,my),
     $('h2',{className:'wk'},'2. 말한 것을 글로 쓰기'),dc?$('div',{className:'row'},dc):$('p',{className:'sub'},'키보드의 마이크 버튼을 누르고 말해도 글로 써져요. 키보드를 프랑스어로 바꾸면 더 정확해요.'),box,
-    ...byHand(),out);
+    ...byHand(),out);tab('lht');halt=leave(()=>{});
   result();
 }
 
