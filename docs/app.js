@@ -491,7 +491,7 @@ d28:[["se confier","속마음을 털어놓다"],["garder pour soi","혼자 간�
 d29:[["mes clés","내 열쇠"],["mon portefeuille","내 지갑"],["un parapluie","우산"],["sous le canapé","소파 밑에"],["chercher partout","여기저기 찾다"],["jeter","버리다"],["ranger","정리하다"],["le bazar","난장판"]],
 d30:[["se réveiller","깨다"],["se laver","씻다"],["s'habiller","옷 입다"],["prendre un café","커피 마시다"],["se dépêcher","서두르다"],["le réveil","알람"],["à l'heure","제시간에"],["rater le bus","버스를 놓치다"]]
 };
-// 내가 쓴 메모, 글과 고친 글만 저장한다: talk/<대화>-<질문> {memo, text, fixed:[{fr,ko}], notes:[{a,b,why}], t}
+// 내가 쓴 메모, 글과 고친 글만 저장한다: talk/<대화>-<질문> {memo, text, fixed:[{fr,ko,key}], notes:[{a,b,why}], t}
 const TK={},tKey=(d,i)=>d.id+'-'+i;
 const talkKeep=()=>{try{localStorage.setItem('fr-talk-mine',JSON.stringify(TK))}catch{}};
 const talkTake=(id,x)=>{if(x&&(!TK[id]||x.t>TK[id].t))TK[id]=JSON.parse(JSON.stringify(x))};
@@ -521,13 +521,13 @@ Their answer, between the lines (it may mix French and Korean, or come from spee
 ${t}
 -----
 Keep their meaning and facts and add nothing new. Translate Korean parts into simple French. Correct mistakes, keep sentences short and easy to say, and keep their own wording where it is already right. If the speaker's gender matters and is unknown, write forms like "fatigué(e)".
-Reply with only JSON: {"fixed":[{"fr":"one sentence","ko":"natural Korean meaning"}],"notes":[{"a":"their wording","b":"corrected wording","why":"short reason in simple Korean, 해요체"}]}
+Reply with only JSON: {"fixed":[{"fr":"one sentence","ko":"natural Korean meaning","key":"2 or 3 short Korean keywords that remind them of this sentence, joined with ' · '"}],"notes":[{"a":"their wording","b":"corrected wording","why":"short reason in simple Korean, 해요체"}]}
 At most 5 notes, the most useful ones. Use an empty notes array if nothing was wrong.`;
-const cleanFix=r=>{const s=x=>typeof x==='string'?x.trim():'';const fixed=(Array.isArray(r?.fixed)?r.fixed:[]).map(x=>({fr:s(x?.fr),ko:s(x?.ko)})).filter(x=>x.fr);if(!fixed.length)throw{code:'invalid_json'};return{fixed,notes:(Array.isArray(r.notes)?r.notes:[]).map(x=>({a:s(x?.a),b:s(x?.b),why:s(x?.why)})).filter(x=>x.b||x.why).slice(0,5)}};
+const cleanFix=r=>{const s=x=>typeof x==='string'?x.trim():'';const fixed=(Array.isArray(r?.fixed)?r.fixed:[]).map(x=>({fr:s(x?.fr),ko:s(x?.ko),key:s(x?.key)})).filter(x=>x.fr);if(!fixed.length)throw{code:'invalid_json'};return{fixed,notes:(Array.isArray(r.notes)?r.notes:[]).map(x=>({a:s(x?.a),b:s(x?.b),why:s(x?.why)})).filter(x=>x.b||x.why).slice(0,5)}};
 const talkDone=d=>(TALK[d.id]||[]).filter((_,i)=>TK[tKey(d,i)]?.fixed?.length).length;
 function talk(d,i=0,from=home){
   dropRec();hush();msg('');const list=TALK[d.id],[q,ko,starts]=list[i],id=tKey(d,i),me=TK[id]||{text:''};here='talk:'+id;
-  let mode='idle',offs=[],hide=true;
+  let mode='idle',offs=[],see='fr';
   const leave=f=>()=>{offs.forEach(f=>f());if(dict?.active())dict.stop().catch(()=>{});window.speechSynthesis?.cancel();store();f()};
   const box=$('textarea',{id:'mytext',rows:5,lang:'fr',placeholder:'한 문장만 써도 돼요. 모르는 말은 한국어로 써도 돼요.',value:me.text||''});
   const memo=$('textarea',{id:'memo',rows:2,placeholder:'무슨 말을 할지 한국어로 짧게 적어 보세요. 안 써도 돼요.',value:me.memo||''});
@@ -568,8 +568,11 @@ function talk(d,i=0,from=home){
     return[$('div',{className:'row'},copy,$('a',{className:'file',href:'https://claude.ai/new',target:'_blank',rel:'noopener'},'Claude 열기')),paste]};
   const out=$('div',{id:'fixed'});
   function result(){const r=TK[id];if(!r?.fixed?.length)return out.replaceChildren();
-    const rows=r.fixed.map(x=>{const b=B('',()=>{fr.hidden=false;say(x.fr)}),fr=$('b',{lang:'fr'},x.fr);fr.hidden=hide;b.append($('span',{},x.ko),fr);return $('li',{},b)});
-    out.replaceChildren($('h2',{},'4. 달달 외우고 다시 녹음하기'),$('ol',{className:'how'},...['고친 내 문장의 뜻이 한 칸에 하나씩 나와요. 보고 프랑스어로 말해요.','칸을 누르면 프랑스어 답이 나와요. (기계 발음)','다 외우면 녹음해서 1번과 비교해요.'].map(t=>$('li',{},t))),$('ul',{className:'lines'},...rows),B(hide?'프랑스어 모두 보기':'프랑스어 가리기',()=>{hide=!hide;result()},{id:'hide'}),$('div',{className:'row two'},...slot.b),note.b,$('div',{className:'row'},cmp),
+    const text=$('div',{id:'again'}),seg=$('div',{className:'seg mode',role:'group','aria-label':'무엇을 보고 말할지'}),keys=r.fixed.some(x=>x.key);
+    // 프랑스어는 문장을 누르면 그 문장만 들린다. 예전에 받은 첨삭에는 키워드가 없다
+    const look=()=>{text.className='mine '+see;text.replaceChildren(...see==='key'&&!keys?[$('p',{},'첨삭을 다시 받으면 키워드가 나와요.')]:r.fixed.filter(x=>x[see]).map(x=>see==='fr'?$('p',{lang:'fr'},B(x.fr,()=>say(x.fr))):$('p',{},x[see])));for(const b of seg.children)b.setAttribute('aria-pressed',b.dataset.v===see)};
+    for(const[v,t]of[['fr','프랑스어'],['ko','한국어'],['key','키워드']]){const b=B(t,()=>{see=v;look()});b.dataset.v=v;seg.append(b)}look();
+    out.replaceChildren($('h2',{},'4. 다시 말해 보기'),$('p',{className:'sub'},'프랑스어는 한두 번만 보고, 한국어, 키워드 순서로 줄여 가며 말해요. 똑같지 않아도 돼요. 말한 뒤 프랑스어를 다시 보고 틀린 곳을 확인하세요.'),seg,text,B('🔊 전체 듣기 (기계 발음)',()=>say(r.fixed.map(x=>x.fr).join(' ')),{id:'hear'}),$('div',{className:'row two'},...slot.b),note.b,$('div',{className:'row'},cmp),
       ...(r.notes?.length?[$('h2',{className:'wk'},'고친 이유'),$('ul',{className:'why'},...r.notes.map(n=>$('li',{},n.a?$('s',{},n.a):null,n.a?' ':null,$('b',{lang:'fr'},n.b),$('small',{},n.why))))]:[]))}
   show(B('돌아가기',leave(from),{id:'home'}),$('p',{className:'sub'},'Let\'s have a talk · 안 해도 진도는 넘어가요'),
     $('div',{className:'row'},...list.map((_,n)=>{const b=B('질문 '+(n+1)+(TK[tKey(d,n)]?.fixed?.length?' ✓':''),leave(()=>talk(d,n,from)));if(n===i)b.classList.add('on');return b})),
