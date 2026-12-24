@@ -139,6 +139,16 @@ const again=(d,T)=>{const a=dayOf(d);return studyDay(T)&&a<T&&monday(a)===monday
 const nextDay=(d,due)=>{const T=today();for(let t=T+1;t<due&&monday(t)===monday(T);t++)if(again(d,t))return t;return nextStudy(Math.max(due,T+1))};
 const week=d=>d?groups().findIndex(g=>g.includes(d)):-1;
 const current=()=>pack.dialogues.find(isToday)||fresh();
+// 대화마다 배운 날이나 배울 날. 앞으로의 날짜는 지금 진도와 속도로 하루씩 따져서 정한다
+function schedule(){
+  const T=today(),at=new Map(),wk={},put=(d,t)=>{at.set(d,t);(wk[monday(t)]??=[]).push(d)};
+  for(const d of seen())put(d,undone(d)?nextStudy(T):dayOf(d));
+  let t=nextStudy(T);
+  for(const d of pack.dialogues){if(at.has(d))continue;
+    for(;;t++){const w=wk[monday(t)]||[];if(studyDay(t)&&!w.some(x=>at.get(x)===t)&&w.length<SLOTS[paceAt((w[0]||d).n)].filter(k=>k<=wday(t)).length)break}
+    put(d,t)}
+  return at}
+const md=T=>`${+ymd(T).slice(5,7)}/${+ymd(T).slice(8)}`,span=m=>`${md(m)} ~ ${md(m+4)}`;
 const label=d=>`${week(d)+1}주차 ${groups()[week(d)].indexOf(d)+1}번째 대화`;
 const dateName=T=>`${+ymd(T).slice(5,7)}월 ${+ymd(T).slice(8)}일 ${'월화수목금토일'[wday(T)]}요일`;
 const order=(x,y)=>x.l.d.n-y.l.d.n||x.l.i-y.l.i;
@@ -247,7 +257,7 @@ function home(){
   const box=$('details',{className:'lim'},$('summary',{},'하루 복습 한도: '+(limit?limit+'문장':'전부')),lim);
   show($('p',{className:'sub',id:'now'},clock()),$('div',{className:'top'},$('h1',{},off?'쉬는 날이에요':nLeft+rLeft?'오늘의 미션':'오늘 미션 달성!'),B('인증 달력 보기',calendar,{id:'stamp'})),
     goals&&!off?hero(amount(L,cur,did),cur,nLeft,rLeft,did):null,strip,
-    nLeft+rLeft?null:$('p',{},T<START?`${dateName(START)}에 시작해요. 그 전에도 듣기·섀도잉과 토크는 할 수 있어요.`:`다음 학습은 ${dateName(nx)}이에요. 복습할 문장은 ${limit?Math.min(limit,tm):tm}개예요.`+(newOn(nx)?' 새 대화도 하나 나와요.':todo()?'':' 대화는 모두 배웠고, 이제 복습만 나와요.')),
+    $('div',{className:'top',id:'next'},$('p',{},!off&&nLeft+rLeft?`이번 주 ${span(monday(T))}`:T<START?`${dateName(START)}에 시작해요`:`다음은 ${dateName(nx)}`+(tm?` · 복습 ${limit?Math.min(limit,tm):tm}문장`:'')+(newOn(nx)?' · 새 대화':'')),B('계획표 보기',planTable,{id:'plan'})),
     cur?mis('new','오늘의 진도 · '+label(cur),`${cur.n+1}. ${cur.t}`,nLeft?(f?`새 문장 ${nLeft}개`:`남은 문장 ${nLeft}개`):'오늘 대화를 다 외웠어요',nLeft,()=>go('new')):null,
     !off&&seen().some(d=>!isToday(d))?mis('rev','지난 대화',`누적 복습`,rLeft?`오늘 남은 ${rLeft}문장`+(did?` · 끝낸 ${did}문장`:'')+(rest?` · 다음으로 미룬 ${rest}문장`:''):did?`오늘 ${did}문장을 복습했어요`+(rest?` · 다음으로 미룬 ${rest}문장`:''):'오늘은 복습할 문장이 없어요',rLeft,()=>go('rev')):null,
     recent?opt('ear2','한 번 더 연습 (안 해도 돼요)','섀도잉',recent,()=>{ear=recent;shadow=true;listen()}):null,
@@ -265,18 +275,44 @@ function step(){
 }
 // 다음 복습 날
 const nextOf=x=>x.c.s!==2?'배우는 중':due(x)?'복습할 차례':'다음 복습 '+when(x.c,x.l.d);
-// 인증 달력: 화면 위에 띄우고, 닫기 버튼이나 바깥을 누르면 닫는다
+// 화면 위에 띄우는 창. 닫기 버튼이나 바깥을 누르면 닫는다
+function popup(id,title,...k){
+  const box=$('dialog',{id,'aria-label':title,onclick:e=>{if(e.target===box)box.close()},onclose:()=>box.remove()});
+  box.append($('div',{className:'in'},$('div',{className:'top'},$('h2',{},title),B('✕',()=>box.close(),{id:'shut','aria-label':'닫기'})),...k));
+  app.append(box);box.showModal();return box}
+// 인증 달력
 function calendar(){
   const T=today(),first=firstDay(),at=k=>{const d=new Date(T*DAY);return Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+k,1)/DAY};let k=0;
-  const body=$('div'),box=$('dialog',{id:'month','aria-label':'인증 현황',onclick:e=>{if(e.target===box)box.close()},onclose:()=>box.remove()});
+  const body=$('div');
   const draw=()=>{const a=at(k),z=at(k+1);
     const go=(t,n)=>B(t,()=>{k+=n;draw();body.querySelector(n<0?'button':'button:last-child').focus()},{'aria-label':n<0?'지난달':'다음 달'});
     body.replaceChildren($('div',{className:'mon'},go('‹',-1),$('b',{},`${ymd(a).slice(0,4)}년 ${+ymd(a).slice(5,7)}월`),go('›',1)),
       $('div',{className:'cal'},...[...'일월화수목금토'].map(w=>$('small',{},w)),...Array.from({length:new Date(a*DAY).getUTCDay()},()=>$('i')),...Array.from({length:z-a},(_,i)=>dayBox(a+i,'',first))))};
   draw();
-  box.append($('div',{className:'in'},$('div',{className:'top'},$('h2',{},'인증 현황'),B('✕',()=>box.close(),{id:'shut','aria-label':'닫기'})),body,
-    $('p',{className:'key'},$('span',{},'○ 진도'),$('span',{},'● 복습'),$('span',{className:'x'},'× 미완료'))));
-  app.append(box);box.showModal();
+  popup('month','인증 현황',body,$('p',{className:'key'},$('span',{},'○ 진도'),$('span',{},'● 복습'),$('span',{className:'x'},'× 미완료')));
+}
+// 계획표: 한 달 달력에 대화마다 배우는 날을 화살표로 그린다. 주를 누르면 그 주의 대화 제목이 아래에 나온다
+function planTable(){
+  const T=today(),at=schedule(),ok=d=>S[d.id]&&!undone(d),ws={};
+  for(const d of pack.dialogues){const t=Math.max(at.get(d),START);at.set(d,t);(ws[monday(t)]??=[]).push(d)}
+  const ms=Object.keys(ws).map(Number).sort((a,b)=>a-b),sun=t=>t-(wday(t)+1)%7,here=sun(T)+1;
+  const M=t=>{const d=new Date(t*DAY);return Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1)/DAY},add=(m,n)=>{const d=new Date(m*DAY);return Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+n,1)/DAY};
+  const cur=Math.max(here,monday(START));let sel=cur,mon=M(Math.max(T,sel)<=T+6&&sel>here?sel:T);
+  // 화살표: 배우는 날부터 다음 대화 전날까지, 마지막 대화는 목요일까지. 금요일은 한 주 복습
+  const bars=m=>{const w=(ws[m]||[]).toSorted((a,b)=>at.get(a)-at.get(b)),out=w.map((d,i)=>{const a=wday(at.get(d)),z=i+1<w.length?wday(at.get(w[i+1])):Math.max(4,a+1);return{d,a,z}});return{out,rev:w.length&&out.at(-1).z===4||!w.length&&m>ms[0]&&(m<=here||m>ms.at(-1))}};
+  const body=$('div'),days=(a,z)=>[...'월화수목금'].slice(a,z).join('·');
+  const draw=()=>{const end=add(mon,1),rows=[];
+    for(let s=sun(mon);s<end;s+=7){const m=s+1,{out,rev}=bars(m),b=B('',()=>{sel=m;draw();body.querySelector('.pr.sel')?.focus()},{className:'pr'+(m===sel?' sel':''),'aria-pressed':String(m===sel),'aria-label':`${dateName(m)} 주. `+(out.map(x=>`${days(x.a,x.z)} 대화 ${x.d.n+1}${ok(x.d)?' 끝냄':''}`).join(', ')||(rev?'복습':'일정 없음'))});
+      for(let i=0;i<7;i++){const t=s+i;b.append($('span',{className:'pd'+(t<mon||t>=end?' o':'')+(t===T?' t':'')},String(+ymd(t).slice(8))))}
+      for(const{d,a,z}of out){const e=$('span',{className:'pa'+(ok(d)?' ok':m>cur?' f':d.n%2?' b':'')},(ok(d)?'✓ ':'')+(z-a>1?'대화 ':'')+(d.n+1));e.style.gridColumn=`${a+2}/${z+2}`;b.append(e)}
+      if(rev){const e=$('span',{className:'pa r'},'복습');e.style.gridColumn=out.length?'6':'2/7';b.append(e)}
+      rows.push(b)}
+    const go=(t,n)=>B(t,()=>{mon=add(mon,n);draw();body.querySelector(n<0?'button':'.mon button:last-child').focus()},{'aria-label':n<0?'지난달':'다음 달'}),{out,rev}=bars(sel);
+    body.replaceChildren($('div',{className:'mon'},go('‹',-1),$('b',{},`${ymd(mon).slice(0,4)}년 ${+ymd(mon).slice(5,7)}월`),go('›',1)),$('div',{className:'cal'},...[...'일월화수목금토'].map(w=>$('small',{},w))),...rows,
+      $('p',{className:'key'},$('span',{},$('i',{className:'pa'}),'이번 주'),$('span',{},$('i',{className:'pa f'}),'앞으로'),$('span',{},$('i',{className:'pa r'}),'복습'),$('span',{},$('i',{className:'pa ok'}),'끝낸 대화')),
+      $('div',{className:'pw'},$('h3',{},`${md(sel-1)} ~ ${md(sel+5)}`,$('span',{},sel===here?'이번 주':sel===here+7?'다음 주':'')),$('p',{},$('b',{},'일'),$('span',{},'한 주 계획, 워밍업')),...out.map(({d,a,z})=>$('p',{},$('b',{},days(a,z)),$('span',{},`${ok(d)?'✓ ':''}${d.n+1}. ${d.t}`))),rev?$('p',{},$('b',{},out.length?'금':'평일'),$('span',{},out.length?'한 주 동안 배운 대화 복습':'지난 대화 복습')):out.length?null:$('p',{},$('b'),$('span',{},'일정이 없어요')),$('p',{},$('b',{},'토'),$('span',{},'휴식'))))};
+  draw();
+  popup('table','계획표',$('p',{className:'sub'},`${md(ms[0])} ~ ${md(ms.at(-1)+4)} · 일주일에 ${plan.at(-1)[1]}개 · 배운 대화 ${pack.dialogues.filter(ok).length} / ${pack.dialogues.length}`),body,$('p',{className:'sub'},'하루 빠지거나 속도를 바꾸면 날짜가 저절로 바뀌어요.'));
 }
 function chart(){
   const T=today(),ds=Array.from({length:7},(_,i)=>T-6+i),n=ds.map(said),top=Math.max(1,...n);
