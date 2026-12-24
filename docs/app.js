@@ -416,10 +416,10 @@ function card({l,c}){
   function draw(){
     ans.replaceChildren(...(open?[$('b',{lang:'fr'},l.fr),'누르면 다시 들려요']:['답 보기 (프랑스어)']));
     sp.forEach((b,i)=>b.setAttribute('aria-pressed',String(SPEEDS[i]===speed)));
-    lp.disabled=!open;lp.classList.toggle('on',loop);
+    lp.disabled=!open;lp.className=loop?'main':'';lp.textContent=loop?'반복 끄기':'무한 반복';lp.setAttribute('aria-pressed',String(loop));
     rc.textContent={idle:'녹음 시작',wait:'마이크 준비 중…',live:'녹음 멈추기',done:'다시 녹음',off:'녹음 시작'}[mode];rc.disabled=mode==='wait';rc.className=mode==='live'?'rec':'';
     my.disabled=mode!=='live'&&!mine||mode==='wait';my.textContent=mode==='live'?'멈추고 듣기':'내 녹음 듣기';ab.className=alt?'main':'';ab.textContent=alt?'듣는 중 (멈추기)':'번갈아 듣기';ab.disabled=!mine||!open||mode==='live';
-    gs.forEach((b,g)=>{b.disabled=!open;b.className=pick===g?'p'+g:'';b.setAttribute('aria-pressed',pick===g);b.replaceChildren(['막힘','버벅','술술'][g],$('small',{},soon(rate(c,g))))});
+    gs.forEach((b,g)=>{b.disabled=!open;b.className='p'+g;b.setAttribute('aria-pressed',pick===g);b.replaceChildren(['막힘','버벅','술술'][g],$('small',{},soon(rate(c,g))))});
     nx.disabled=pick===null;
   }
   show(count,$('div',{className:'box'},$('div',{className:'ko'},$('small',{},prev?`${l.d.t} · 앞 문장: ${prev.ko}`:`${l.d.t} · 첫 문장`),l.ko),ans),
