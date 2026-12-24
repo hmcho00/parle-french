@@ -527,7 +527,7 @@ const cleanFix=r=>{const s=x=>typeof x==='string'?x.trim():'';const fixed=(Array
 const talkDone=d=>(TALK[d.id]||[]).filter((_,i)=>TK[tKey(d,i)]?.fixed?.length).length;
 function talk(d,i=0,from=home){
   dropRec();hush();msg('');const list=TALK[d.id],[q,ko,starts]=list[i],id=tKey(d,i),me=TK[id]||{text:''};here='talk:'+id;
-  let mode='idle',offs=[],see='fr';
+  let mode='idle',offs=[],see='ko';
   const leave=f=>()=>{offs.forEach(f=>f());if(dict?.active())dict.stop().catch(()=>{});window.speechSynthesis?.cancel();store();f()};
   const box=$('textarea',{id:'mytext',rows:5,lang:'fr',placeholder:'한 문장만 써도 돼요. 모르는 말은 한국어로 써도 돼요.',value:me.text||''});
   const memo=$('textarea',{id:'memo',rows:2,placeholder:'무슨 말을 할지 한국어로 짧게 적어 보세요. 안 써도 돼요.',value:me.memo||''});
@@ -571,8 +571,8 @@ function talk(d,i=0,from=home){
     const text=$('div',{id:'again'}),seg=$('div',{className:'seg mode',role:'group','aria-label':'무엇을 보고 말할지'}),keys=r.fixed.some(x=>x.key);
     // 프랑스어는 문장을 누르면 그 문장만 들린다. 예전에 받은 첨삭에는 키워드가 없다
     const look=()=>{text.className='mine '+see;text.replaceChildren(...see==='key'&&!keys?[$('p',{},'첨삭을 다시 받으면 키워드가 나와요.')]:r.fixed.filter(x=>x[see]).map(x=>see==='fr'?$('p',{lang:'fr'},B(x.fr,()=>say(x.fr))):$('p',{},x[see])));for(const b of seg.children)b.setAttribute('aria-pressed',b.dataset.v===see)};
-    for(const[v,t]of[['fr','프랑스어'],['ko','한국어'],['key','키워드']]){const b=B(t,()=>{see=v;look()});b.dataset.v=v;seg.append(b)}look();
-    out.replaceChildren($('h2',{},'4. 다시 말해 보기'),$('p',{className:'sub'},'프랑스어는 한두 번만 보고, 한국어, 키워드 순서로 줄여 가며 말해요. 똑같지 않아도 돼요. 말한 뒤 프랑스어를 다시 보고 틀린 곳을 확인하세요.'),seg,text,B('🔊 전체 듣기 (기계 발음)',()=>say(r.fixed.map(x=>x.fr).join(' ')),{id:'hear'}),$('div',{className:'row two'},...slot.b),note.b,$('div',{className:'row'},cmp),
+    for(const[v,t]of[['ko','한국어 전체'],['key','키워드만'],['fr','답 보기']]){const b=B(t,()=>{see=v;look()});b.dataset.v=v;seg.append(b)}look();
+    out.replaceChildren($('h2',{},'4. 다시 말해 보기'),$('p',{className:'sub'},'한국어 전체나 키워드만 보고, 생각하면서 프랑스어로 다시 녹음해요. 똑같지 않아도 돼요. 말한 뒤에 답을 보고 확인하세요.'),seg,text,B('🔊 답 듣기 (기계 발음)',()=>say(r.fixed.map(x=>x.fr).join(' ')),{id:'hear'}),$('div',{className:'row two'},...slot.b),note.b,$('div',{className:'row'},cmp),
       ...(r.notes?.length?[$('h2',{className:'wk'},'고친 이유'),$('ul',{className:'why'},...r.notes.map(n=>$('li',{},n.a?$('s',{},n.a):null,n.a?' ':null,$('b',{lang:'fr'},n.b),$('small',{},n.why))))]:[]))}
   show(B('돌아가기',leave(from),{id:'home'}),$('p',{className:'sub'},'Let\'s have a talk · 안 해도 진도는 넘어가요'),
     $('div',{className:'row'},...list.map((_,n)=>{const b=B('질문 '+(n+1)+(TK[tKey(d,n)]?.fixed?.length?' ✓':''),leave(()=>talk(d,n,from)));if(n===i)b.classList.add('on');return b})),
