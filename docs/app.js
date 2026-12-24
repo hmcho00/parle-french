@@ -429,7 +429,7 @@ function card({l,c},old){
     gs.forEach((b,g)=>{b.className='p'+g;b.setAttribute('aria-pressed',pick===g);b.replaceChildren(['막힘','버벅','술술'][g],$('small',{},soon(rate(c,g))))});
     nx.className=lack().length?'':'main';
   }
-  show(count,$('p',{className:'sub ttl'},l.d.t),$('div',{className:'box say'},$('div',{className:'ko'},$('small',{},prev?`앞 문장: ${prev.ko}`:'첫 문장'),l.ko),ans),
+  show(count,$('p',{className:'sub ttl'},`${l.d.n+1}. ${l.d.t}`),$('div',{className:'box say'},$('div',{className:'ko'},$('small',{},prev?`앞 문장: ${prev.ko}`:'첫 문장'),l.ko),ans),
     $('div',{className:'spd'},$('div',{className:'seg',role:'group','aria-label':'속도'},...sp),lp),$('div',{className:'row'},rc,my,ab),$('div',{className:'row g'},...gs),$('div',{className:'row nav'},pv,nx));tab('mis');
   draw();
 }
