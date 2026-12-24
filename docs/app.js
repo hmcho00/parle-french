@@ -179,9 +179,9 @@ function queue(){
   return{lr,rv,nw,next:lr.find(x=>x.c.d<=now)||rv[0]||null,later:nw[0]||lr[0]||null};
 }
 
-/* ---------- 소리와 녹음. 녹음은 저장하거나 보내지 않는다 ---------- */
+/* ---------- 소리와 녹음. 카드 녹음은 저장하지 않고, 토크 녹음은 이 기기에만 저장한다. 어디로도 보내지 않는다 ---------- */
 const SPEEDS=[.5,.7,1,1.25,1.5],xs=v=>'x'+(v===1.25?v:v.toFixed(1));
-const au=new Audio();let speed=1,shadow=false,times=1,loop=false,mine=null,rec=null,auto=false,turn=0,after=null;
+const au=new Audio();let speed=1,shadow=false,times=1,loop=false,mine=null,take1=null,rec=null,auto=false,turn=0,after=null;
 au.onended=()=>{const f=after;after=null;f?.()};
 const url=l=>l.u??=URL.createObjectURL(new Blob([Uint8Array.from(atob(l.a),c=>c.charCodeAt(0))],{type:'audio/mpeg'}));
 function play(src,{rate=1,rep=false,then=null}={}){after=then;au.loop=rep;au.src=src;au.defaultPlaybackRate=au.playbackRate=rate;au.preservesPitch=true;au.play().catch(e=>{if(e.name!=='AbortError')msg('소리를 재생하지 못했어요. 한 번 더 눌러 주세요.')})}
@@ -198,7 +198,7 @@ async function startRec(on){
     if(id!==turn){st.getTracks().forEach(t=>t.stop());return}
     const r=new MediaRecorder(st),b=[];
     r.ondataavailable=e=>b.push(e.data);
-    r.onstop=()=>{st.getTracks().forEach(t=>t.stop());if(id===turn&&b.length){if(mine)URL.revokeObjectURL(mine);const bl=new Blob(b,{type:r.mimeType});mine=URL.createObjectURL(bl);on('done');quiet(bl).then(q=>q&&id===turn&&msg('녹음에 소리가 거의 안 들어왔어요. 컴퓨터나 휴대폰의 마이크 설정을 확인해 주세요.'))}};
+    r.onstop=()=>{st.getTracks().forEach(t=>t.stop());if(id===turn&&b.length){if(mine)URL.revokeObjectURL(mine);const bl=new Blob(b,{type:r.mimeType});take1=bl;mine=URL.createObjectURL(bl);on('done');quiet(bl).then(q=>q&&id===turn&&msg('녹음에 소리가 거의 안 들어왔어요. 컴퓨터나 휴대폰의 마이크 설정을 확인해 주세요.'))}};
     r.start();rec=r;auto=true;msg('');on('live');
   }catch(e){if(id!==turn)return;auto=false;on('off');msg('여기서는 녹음할 수 없어요. Safari나 Chrome에서 열고 마이크를 허용해 주세요. 방금 허용했다면 하던 문장이 곧 다시 열려요. 녹음 없이도 계속할 수 있어요.')}
 }
@@ -498,8 +498,20 @@ const talkTake=(id,x)=>{if(x&&(!TK[id]||x.t>TK[id].t))TK[id]=JSON.parse(JSON.str
 const talkSave=id=>{TK[id].t=Date.now();talkKeep();if(db){const x=JSON.parse(JSON.stringify(TK[id]));chain=chain.then(()=>db.doc('talk/'+id).set(x)).catch(()=>msg('글을 온라인에 저장하지 못했어요. 이 기기에는 저장됐어요.'))}};
 async function talkLoad(){try{const l=JSON.parse(localStorage.getItem('fr-talk-mine')||'{}');for(const k in l)talkTake(k,l[k])}catch{}
   if(db)try{(await db.collection('talk').get()).docs.forEach(x=>talkTake(x.id,x.data()));talkKeep()}catch{}}
-let dict;const ready=n=>window.cloud?.use?cloud.use(n).catch(()=>null):Promise.resolve(null);
-ready('dictation').then(x=>dict=x);
+// 받아쓰기: 브라우저에 든 프랑스어 음성 인식을 쓴다. 소리는 브라우저 회사(구글이나 애플)가 글로 바꾼다
+// both: 녹음과 받아쓰기를 같이 할 수 있는지. 사파리와 휴대폰은 마이크를 하나만 쓸 수 있어서 따로 한다
+function webDict(){
+  const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R)return null;
+  const F=new Set(),P=new Set(),Z=new Set(),add=s=>f=>{s.add(f);return()=>s.delete(f)},tell=(s,x)=>s.forEach(f=>f(x));let r=null,want=false;
+  return{both:!!navigator.userAgentData&&!navigator.userAgentData.mobile,active:()=>!!r,onFinal:add(F),onPartial:add(P),onState:add(Z),
+    start:()=>new Promise((ok,no)=>{r=new R();r.lang='fr-FR';r.continuous=r.interimResults=true;want=true;
+      r.onstart=()=>{tell(Z,{state:'listening'});ok()};
+      r.onresult=e=>{let t='';for(let i=e.resultIndex;i<e.results.length;i++)e.results[i].isFinal?tell(F,{text:e.results[i][0].transcript}):t+=e.results[i][0].transcript;tell(P,{text:t})};
+      r.onerror=e=>{if(e.error==='no-speech')return;want=false;no({code:e.error==='aborted'?'stopped':e.error})};
+      r.onend=()=>{if(want)try{return r.start()}catch{}r=null;want=false;tell(Z,{state:'idle'})}; // 말이 없으면 혼자 멈추므로 다시 켠다
+      try{r.start()}catch(e){r=null;no(e)}}),
+    stop:async()=>{want=false;r?.stop()}}}
+const dict=webDict();
 // 고친 글은 원어민 음성이 없어서 기기에 든 프랑스어 음성으로 읽는다
 const say=t=>{hush();if(!window.speechSynthesis)return msg('이 브라우저에는 읽어 주는 음성이 없어요.');speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';u.rate=speed;const v=speechSynthesis.getVoices().find(v=>v.lang.replace('_','-').startsWith('fr-FR'));if(v)u.voice=v;speechSynthesis.speak(u)};
 const FIX=(q,ko,t)=>`You help a Korean learner of French (level A1-A2) turn what they said into natural everyday spoken French they can memorise.
@@ -523,10 +535,28 @@ function talk(d,i=0,from=home){
   box.onchange=memo.onchange=store;
   // 표현이나 단어를 누르면 글 상자에 들어간다
   const put=t=>{const v=box.value.replace(/\s+$/,'');box.value=(v?v+' ':'')+t.replace(/…\.?$/,' ').replace(/ +$/,' ');store();msg('글 상자에 넣었어요: '+t)};
-  const rc=B('녹음 시작',()=>mode==='live'?stopRec():startRec(on),{id:'rec'}),my=B('내 녹음 듣기',()=>play(mine),{id:'my',disabled:true});
-  const on=m=>{mode=m;rc.textContent={idle:'녹음 시작',wait:'마이크 준비 중…',live:'녹음 멈추기',done:'다시 녹음',off:'녹음 시작'}[m];rc.disabled=m==='wait';rc.className=m==='live'?'rec':'';my.disabled=!mine||m==='live'||m==='wait'};
-  const dc=dict?B('말로 받아쓰기',()=>{if(dict.active())return dict.stop().catch(()=>{});dropRec();on('idle');dict.start({language:'fr'}).catch(e=>e.code!=='stopped'&&msg('받아쓰기를 시작하지 못했어요. 직접 써도 돼요.'))},{id:'dict'}):null;
-  if(dict)offs.push(dict.onFinal(({text})=>{box.value=(box.value+text).replace(/^\s+/,'')}),dict.onState(({state})=>{dc.textContent=state==='idle'?'말로 받아쓰기':state==='listening'?'듣는 중 (멈추기)':'잠시만요…';dc.className=state==='listening'?'rec':'';if(state==='idle')store()}));
+  // 녹음하면서 들리는 대로 받아쓴다. 글을 아직 안 고쳤으면 새로 말한 것으로 바꾸고, 고친 글이 있으면 아래에 이어 붙인다
+  let heard='',base=null;const both=dict&&dict.both!==false,live=$('p',{id:'live',className:'sub'}),first=$('details',{className:'lim',id:'raw'});
+  const write=()=>{box.value=(base?base+'\n':'')+heard};
+  const begin=()=>{const v=box.value.trim();heard='';base=v===(TK[id]?.raw||'')?'':v;msg('');return dict.start({language:'fr'}).catch(e=>{base=null;if(e?.code!=='stopped')msg('받아쓰기를 시작하지 못했어요. 녹음은 할 수 있고, 글은 직접 써도 돼요.')})};
+  const quit=()=>{if(dict?.active())dict.stop().catch(()=>{})};
+  const heardAll=()=>{live.textContent='';if(base===null)return;const kept=base;base=null;if(!heard)return msg('받아쓴 말이 없어요. 조금 더 크게 말해 보거나 직접 써도 돼요.');
+    TK[id]={...TK[id],text:box.value.trim(),memo:memo.value.trim(),raw:kept?((TK[id]?.raw||'')+'\n'+heard).trim():heard};talkSave(id);rawShow()};
+  const rawShow=()=>{const r=TK[id]?.raw;first.hidden=!r;if(r)first.replaceChildren($('summary',{},'처음 말한 그대로 보기'),$('p',{lang:'fr'},r))};
+  // 녹음은 질문마다 둘을 남긴다: a 처음 녹음(받아쓰기도 함), b 첨삭 후 녹음. 이 기기에만 저장하고, 다시 녹음하면 그 칸만 바뀐다
+  const snd={},slot={};let who='a',seq=0;
+  const keepSnd=(k,b)=>{if(snd[k])URL.revokeObjectURL(snd[k]);snd[k]=URL.createObjectURL(b)};
+  const cmp=B('비교해서 듣기',()=>{if(seq)return seq=0,hush(),paint();seq=1;play(snd.a,{then:()=>{seq=2;paint();play(snd.b,{then:()=>{seq=0;paint()}})}});paint()},{id:'cmp'});
+  for(const[k,rec,my]of[['a','rec','my'],['b','rec2','my2']])slot[k]=[B('',()=>{if(mode==='live')return stopRec();seq=0;who=k;if(k==='a'&&both)begin();startRec(on)},{id:rec}),B(k==='a'?'처음 녹음 듣기':'첨삭 후 녹음 듣기',()=>{seq=0;play(snd[k]);paint()},{id:my})];
+  const paint=()=>{const busy=mode==='live'||mode==='wait';
+    for(const k in slot){const[rc,my]=slot[k],me=who===k;rc.textContent=me&&mode==='wait'?'마이크 준비 중…':me&&mode==='live'?'녹음 멈추기':snd[k]?'다시 녹음':k==='a'?'녹음 시작':'첨삭 후 녹음';rc.disabled=mode==='wait'||busy&&!me;rc.className=me&&mode==='live'?'rec':'';my.disabled=!snd[k]||busy}
+    cmp.disabled=!snd.a||!snd.b||busy;cmp.textContent=seq?(seq===1?'처음 녹음':'첨삭 후 녹음')+' (멈추기)':'비교해서 듣기';cmp.className=seq?'main':''};
+  const on=m=>{mode=m;if(m==='done'||m==='off')quit();if(m==='done'){const k=id+':'+who,b=take1;keepSnd(who,b);b.arrayBuffer().then(a=>idb('readwrite',s=>s.put({a,type:b.type},'rec:'+k))).catch(()=>msg('녹음을 이 기기에 저장하지 못했어요. 지금은 들을 수 있어요.'))}paint()};on('idle');
+  for(const k in slot)idb('readonly',s=>s.get('rec:'+id+':'+k)).then(x=>{if(x&&!snd[k]&&here==='talk:'+id){keepSnd(k,new Blob([x.a],{type:x.type}));paint()}}).catch(()=>{});
+  offs.push(()=>Object.values(snd).forEach(u=>URL.revokeObjectURL(u)));
+  const dc=dict&&!both?B('말로 받아쓰기',()=>{if(dict.active())return quit();dropRec();on('idle');begin()},{id:'dict'}):null;
+  if(dict)offs.push(dict.onFinal(({text})=>{if(base===null)return;heard=(heard+' '+text).replace(/\s+/g,' ').trim();live.textContent='';write()}),dict.onPartial?.(({text})=>{if(base!==null)live.textContent=text})||(()=>{}),
+    dict.onState(({state})=>{if(dc){dc.textContent=state==='idle'?'말로 받아쓰기':state==='listening'?'듣는 중 (멈추기)':'잠시만요…';dc.className=state==='listening'?'rec':''}if(state==='idle')heardAll()}));
   const byHand=()=>{
     const copy=B('고칠 글 복사하기',async()=>{const t=box.value.trim();if(!t)return msg('먼저 한 문장이라도 써 주세요.');store();
       try{await navigator.clipboard.writeText(FIX(q,ko,t.slice(0,3000)));msg('복사했어요. Claude를 열고 붙여 넣은 뒤, 답을 전부 복사해서 아래에 붙여 주세요.')}catch{msg('복사하지 못했어요. 한 번 더 눌러 주세요.')}},{id:'copy',className:'main'});
@@ -537,8 +567,7 @@ function talk(d,i=0,from=home){
   const out=$('div',{id:'fixed'});
   function result(){const r=TK[id];if(!r?.fixed?.length)return out.replaceChildren();
     const rows=r.fixed.map(x=>{const b=B('',()=>{fr.hidden=false;say(x.fr)}),fr=$('b',{lang:'fr'},x.fr);fr.hidden=hide;b.append($('span',{},x.ko),fr);return $('li',{},b)});
-    out.replaceChildren($('h2',{},'3. 달달 연습하기'),$('p',{className:'sub'},'한국어를 보고 말한 뒤 눌러서 확인하세요. 소리는 기기에 든 기계 발음이에요. 다 되면 위에서 다시 녹음해 보세요.'),$('ul',{className:'lines'},...rows),
-      B(hide?'프랑스어 모두 보기':'프랑스어 가리기',()=>{hide=!hide;result()},{id:'hide'}),
+    out.replaceChildren($('h2',{},'4. 달달 외우고 다시 녹음하기'),$('p',{className:'sub'},'한국어를 보고 말한 뒤 눌러서 확인하세요. 소리는 기기에 든 기계 발음이에요. 입에 붙으면 첨삭 후 녹음을 하고, 처음 녹음과 비교해 보세요.'),$('ul',{className:'lines'},...rows),B(hide?'프랑스어 모두 보기':'프랑스어 가리기',()=>{hide=!hide;result()},{id:'hide'}),$('div',{className:'row two'},...slot.b),$('div',{className:'row'},cmp),
       ...(r.notes?.length?[$('h2',{className:'wk'},'고친 이유'),$('ul',{className:'why'},...r.notes.map(n=>$('li',{},n.a?$('s',{},n.a):null,n.a?' ':null,$('b',{lang:'fr'},n.b),$('small',{},n.why))))]:[]))}
   show(B('돌아가기',leave(from),{id:'home'}),$('p',{className:'sub'},'Let\'s have a talk · 안 해도 진도는 넘어가요'),
     $('div',{className:'row'},...list.map((_,n)=>{const b=B('질문 '+(n+1)+(TK[tKey(d,n)]?.fixed?.length?' ✓':''),leave(()=>talk(d,n,from)));if(n===i)b.classList.add('on');return b})),
@@ -546,10 +575,11 @@ function talk(d,i=0,from=home){
     $('details',{className:'lim',open:!me.text},$('summary',{},'이렇게 시작해 보세요 (누르면 아래 글에 들어가요)'),$('div',{className:'put'},...starts.map(s=>{const[f,k]=s.split('|'),b=B('',()=>put(f));b.append($('b',{lang:'fr'},f),$('small',{},k));return b}))),
     $('details',{className:'lim'},$('summary',{},'참고 단어'),$('div',{className:'put two'},...WORDS[d.id].map(([f,k])=>{const b=B('',()=>put(f));b.append($('b',{lang:'fr'},f),$('small',{},k));return b}))),
     $('h2',{},'메모'),memo,
-    $('h2',{},'1. 말하고 녹음하기'),$('p',{className:'sub'},'틀려도 괜찮아요. 한 문장이면 충분해요.'),$('div',{className:'row'},rc,my),
-    $('h2',{className:'wk'},'2. 말한 것을 글로 쓰기'),dc?$('div',{className:'row'},dc):$('p',{className:'sub'},'키보드의 마이크 버튼을 누르고 말해도 글로 써져요. 키보드를 프랑스어로 바꾸면 더 정확해요.'),box,
+    $('h2',{},'1. 말하고 녹음하기'),$('p',{className:'sub'},'틀려도 괜찮아요. 한 문장이면 충분해요.'+(both?' 말한 것이 아래에 글로 나와요.':'')),$('div',{className:'row'},...slot.a),live,
+    $('h2',{className:'wk'},'2. 글 보고 스스로 고치기'),$('p',{className:'sub'},dict?'틀린 곳을 찾아 직접 고쳐 보세요. 받아쓰기가 잘못 들은 곳도 있을 수 있어요.':'키보드의 마이크 버튼을 누르고 말해도 글로 써져요. 키보드를 프랑스어로 바꾸면 더 정확해요.'),dc?$('div',{className:'row'},dc):null,box,first,
+    $('h2',{className:'wk'},'3. Claude 첨삭 받기'),
     ...byHand(),out);tab('lht');halt=leave(()=>{});
-  result();
+  rawShow();result();
 }
 
 (async()=>{
