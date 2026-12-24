@@ -329,7 +329,9 @@ function track(d){
   return line(d,!my.length?(d===current()?'오늘 배울 대화':'아직 안 배움'):n<my.length?`배우는 중 · ${n} / ${my.length}문장`:'배움 · '+nextOf(my.find(due)||my.reduce((a,b)=>a.c.d<=b.c.d?a:b)),()=>lesson(d,home));
 }
 // 듣기·섀도잉 탭: 오늘 대화가 먼저 나오고, 다른 대화로 바꿀 수 있다. 진도에는 영향이 없다
-let ear=null;
+let ear=null,view='all';
+try{const v=localStorage.getItem('fr-talk-view');if(['all','ko','fr'].includes(v))view=v}catch{}
+const setView=v=>{view=v;try{localStorage.setItem('fr-talk-view',v)}catch{}};
 function listen(){lesson(ear||current()||seen().at(-1)||pack.dialogues[0],listen)}
 function talks(){
   dropRec();hush();const c=current(),d=c&&TALK[c.id]?c:seen().filter(d=>TALK[d.id]).at(-1),all=pack.dialogues.filter(d=>TALK[d.id]);
@@ -365,24 +367,32 @@ function lesson(d,look){
       if(++k>=times){k=0;i++}
       if(i>=d.lines.length){timer=setTimeout(()=>id===run&&stop(),shadow?wait:0);return}
       timer=setTimeout(one,wait)}})};one()};
-  const paint=(i,say)=>{const on=i>=0;pl.textContent=on?(say?'따라 말하세요 (멈추기)':'듣는 중 (멈추기)'):'전체 듣기 시작';pl.dataset.on=on?1:'';
+  const paint=(i,say)=>{const on=i>=0;pl.textContent=on?(say?'따라 말하세요 (멈추기)':'듣는 중 (멈추기)'):shadow?'섀도잉 시작':'리스닝 시작';pl.dataset.on=on?1:'';
     app.querySelectorAll('.lines li').forEach((e,n)=>e.className=n===i?(say?'had':'now'):'');if(on)app.querySelectorAll('.lines li')[i].scrollIntoView({block:'nearest'})};
-  const pl=B('전체 듣기 시작',()=>pl.dataset.on?stop():go(),{id:'play',className:'main'});
-  const pick=(name,list,get,set)=>{const bs=list.map(([v,t])=>B(t,()=>{set(v);bs.forEach((b,i)=>b.classList.toggle('on',list[i][0]===v));if(pl.dataset.on)go()}));bs.forEach((b,i)=>b.classList.toggle('on',list[i][0]===get));return $('div',{className:'row',role:'group','aria-label':name},...bs)};
-  const player=$('div',{className:'player'},pick('방식',[[false,'리스닝'],[true,'섀도잉']],shadow,v=>shadow=v),pick('반복',[1,2,3,4,5].map(v=>[v,v+'회']),times,v=>times=v),pick('속도',[.5,.7,1].map(v=>[v,'x'+v.toFixed(1)]),speed,v=>speed=v),pl);
+  const pl=B(shadow?'섀도잉 시작':'리스닝 시작',()=>pl.dataset.on?stop():go(),{id:'play',className:'main'});
+  const pick=(list,get,set)=>{const mark=v=>bs.forEach((b,i)=>b.setAttribute('aria-pressed',String(list[i][0]===v))),bs=list.map(([v,t,sub])=>{const b=B(t,()=>{set(v);mark(v)});if(sub)b.append($('small',{},sub));return b});mark(get);return bs};
+  // 소리에 관한 것을 바꾸면 듣던 중에는 처음부터 다시 들려준다
+  const redo=f=>v=>{f(v);pl.dataset.on?go():paint(-1)};
+  const small=(name,...bs)=>$('div',{className:'opts',role:'group','aria-label':name},$('span',{},name),$('div',{className:'seg'},...bs));
+  const player=$('div',{className:'player'},$('div',{className:'mode',role:'group','aria-label':'방식'},...pick([[false,'리스닝','이어서 듣기'],[true,'섀도잉','듣고 따라 말하기']],shadow,redo(v=>shadow=v))),
+    small('반복',...pick([1,2,3,4,5].map(v=>[v,v+'회']),times,redo(v=>times=v))),small('속도',...pick([.5,.7,1].map(v=>[v,'x'+v.toFixed(1)]),speed,redo(v=>speed=v))),pl);
+  // 글 보기: 오늘의 새 대화는 한글만 보여 주고 답 보기를 켜면 프랑스어도 나온다. 다른 곳에서는 셋 중에 고른다
+  const list=$('ul',{className:'lines'},...d.lines.map(l=>$('li',{},B('',()=>{stop();play(url(l),{rate:speed})},{})))),see=v=>list.className='lines v-'+v;
+  const ans=look?null:B('',()=>{const on=ans.getAttribute('aria-checked')!=='true';ans.setAttribute('aria-checked',String(on));see(on?'all':'ko')},{id:'peek',role:'switch','aria-checked':'false'});ans?.append($('span',{},'답 보기 (프랑스어)'),$('i'));
+  const eye=ans||small('글',...pick([['all','둘 다'],['ko','한글만'],['fr','프랑스어만']],view,v=>{setView(v);see(v)}));see(look?view:'ko');
   const inTab=look===listen,sel=inTab?$('select',{id:'which','aria-label':'대화 고르기',onchange:()=>{ear=pack.dialogues[sel.value];listen()}},...pack.dialogues.map(x=>$('option',{value:String(x.n),selected:x===d},`${x.n+1}. ${x.t}${x===current()?' (오늘)':''}`))):null;
   show(inTab?sel:look?B('돌아가기',()=>{stop();look()},{id:'list'}):null,$('p',{className:'sub'},(look?'':'오늘의 새 대화 · ')+label(d)),$('h1',{},d.t),player,
-    $('ul',{className:'lines'},...d.lines.map(l=>$('li',{},B('',()=>{stop();play(url(l),{rate:speed})},{})))),
+    eye,list,
     look&&!inTab&&TALK[d.id]?B('Let\'s have a talk'+(talkDone(d)?' ✓':''),()=>{stop();talk(d,0,()=>lesson(d,look))},{id:'talk'}):null,
     look?null:B('문장 외우기 시작',()=>{stop();S[d.id]={day:today(),c:{}};d.lines.forEach(l=>S[d.id].c[l.id]={s:0,k:0,d:0,v:0,e:2.5,t:1});save(d.id);step()},{className:'main',id:'learn'}));
   tab(inTab?'ear':'mis');halt=stop;
-  app.querySelectorAll('.lines button').forEach((b,i)=>{const l=d.lines[i];b.append($('small',{},l.w),$('b',{lang:'fr'},l.fr),l.ko);const x=look&&S[d.id]&&cards().find(x=>x.l===l);if(x)b.append($('small',{},nextOf(x)))});
+  app.querySelectorAll('.lines button').forEach((b,i)=>{const l=d.lines[i];b.append($('small',{},l.w),$('b',{lang:'fr'},l.fr),$('span',{},l.ko));const x=look&&S[d.id]&&cards().find(x=>x.l===l);if(x)b.append($('small',{},nextOf(x)))});
 }
 function card({l,c}){
   dropRec();hush();loop=false;here=l.id;let alt=false,open=false,pick=null,mode='idle';
   const q=queue(),prev=l.d.lines[l.i-1];
   const count=$('div',{className:'count'},...[['새 문장',q.nw.length],['배우는 중',q.lr.length],['복습',q.rv.length]].map(([a,b])=>$('span',{},a+' ',$('b',{},String(b)))),B('그만하기',home));
-  const ans=B('눌러서 프랑스어 확인',()=>{if(!open){open=true;stopRec()}orig();draw()},{className:'ans',id:'ans'});
+  const ans=B('답 보기 (프랑스어)',()=>{if(!open){open=true;stopRec()}orig();draw()},{className:'ans',id:'ans'});
   const orig=()=>{alt=false;play(url(l),{rate:speed,rep:loop})};
   const sp=[.5,.7,1].map(v=>B('x'+v.toFixed(1),()=>{speed=v;if(open)orig();draw()}));
   const lp=B('무한 반복',()=>{loop=!loop;alt=false;loop?orig():hush();draw()});
@@ -397,7 +407,7 @@ function card({l,c}){
   const soon=n=>when(n,l.d);
   const on=m=>{mode=m;draw();if(m==='done'&&want){want=false;hear()}};
   function draw(){
-    ans.replaceChildren(...(open?[$('b',{lang:'fr'},l.fr),'누르면 다시 들려요']:['눌러서 프랑스어 확인']));
+    ans.replaceChildren(...(open?[$('b',{lang:'fr'},l.fr),'누르면 다시 들려요']:['답 보기 (프랑스어)']));
     sp.forEach((b,i)=>b.classList.toggle('on',[.5,.7,1][i]===speed));
     lp.disabled=!open;lp.classList.toggle('on',loop);
     rc.textContent={idle:'녹음 시작',wait:'마이크 준비 중…',live:'녹음 멈추기',done:'다시 녹음',off:'녹음 시작'}[mode];rc.disabled=mode==='wait';rc.className=mode==='live'?'rec':'';
