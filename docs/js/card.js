@@ -1,0 +1,284 @@
+// 학습 카드: 한국어 보고 말하기, 녹음, 답 보기, 막힘·버벅·술술
+
+// 카드를 앞뒤로 넘기기: passedCards 지나온 카드, returnedCards 되돌아온 만큼 앞에 남은 카드
+let passedCards = [];
+let returnedCards = [];
+
+// 지나온 카드를 다시 연다
+const openCard = (entry) =>
+  card(
+    { line: entry.line, state: entry.was || progress[entry.line.dialogue.id].c[entry.line.id] },
+    entry.was && entry,
+  );
+
+// 다음 카드로. 이전 버튼으로 되돌아와 있었으면 원래 있던 쪽으로 다시 간다
+const goNext = () => (returnedCards.length ? openCard(returnedCards.pop()) : showNextCard());
+
+// 다음에 할 문장을 골라 카드로 보여 준다. 순서: 시간이 된 배우는 중 문장, 복습, 새 문장. 없으면 첫 화면
+function showNextCard() {
+  const queued = queue();
+  const now = Date.now();
+  const next = queued.learning.find((item) => item.state.d <= now) || queued.review[0];
+  if (next) {
+    return card(next);
+  }
+  const newDialogue = mission === 'rev' ? null : newDialogueToday();
+  if (newDialogue) {
+    progress[newDialogue.id] = { day: today(), c: {} };
+    newDialogue.lines.forEach(
+      (line) => (progress[newDialogue.id].c[line.id] = { s: 0, k: 0, d: 0, v: 0, e: 2.5, t: 1 }),
+    );
+    saveProgress(newDialogue.id);
+    return showNextCard();
+  }
+  const waiting = queued.unseen[0] || queued.learning[0];
+  if (waiting) {
+    return card(waiting);
+  }
+  home();
+}
+
+// 학습 카드 한 장. 한국어를 보고 말하고, 녹음하고, 답을 확인하고, 막힘·버벅·술술을 고른다.
+// earlier: 이미 평가한 카드로 되돌아왔을 때만 있다. 평가하기 전 상태(was)와 고른 평가(rating)가 들어 있어서,
+// 평가를 바꾸면 그 전 상태에서 다시 계산한다
+function card({ line, state }, earlier) {
+  discardRecording();
+  stopSound();
+  looping = false;
+  currentPlace = line.id;
+  // 지금 카드의 상태. 이 값들이 바뀌면 draw()가 버튼 글자와 색을 다시 그린다
+  let alternating = false; // 번갈아 듣는 중
+  let hearing = false; // 내 녹음을 듣는 중
+  let answerOpen = !!earlier;
+  let rating = earlier ? earlier.rating : null;
+  let mode = 'idle'; // 녹음: idle 안 함, wait 준비 중, live 녹음 중, done 끝남, off 마이크 안 됨
+  const queued = queue();
+  const previousLine = line.dialogue.lines[line.index - 1];
+  const counts = make(
+    'div',
+    { className: 'count' },
+    ...[
+      ['새 문장', queued.unseen.length],
+      ['배우는 중', queued.learning.length],
+      ['복습', queued.review.length],
+    ].map(([label, btn]) => make('span', {}, label + ' ', make('b', {}, String(btn)))),
+    button('그만하기', home),
+  );
+  const answerButton = button(
+    '답 보기 (프랑스어)',
+    () => {
+      if (!answerOpen) {
+        answerOpen = true;
+        stopRecording();
+      }
+      playOriginal();
+      draw();
+    },
+    { className: 'ans', id: 'ans' },
+  );
+  const playOriginal = () => {
+    alternating = hearing = false;
+    play(soundUrl(line), { rate: speed, rep: looping });
+  };
+  const speedButtons = SPEEDS.map((value) =>
+    button(speedText(value), () => {
+      speed = value;
+      if (answerOpen) {
+        playOriginal();
+      }
+      draw();
+    }),
+  );
+  const loopButton = button('무한 반복', () => {
+    looping = !looping;
+    alternating = hearing = false;
+    looping ? playOriginal() : stopSound();
+    draw();
+  });
+  const recordButton = button(
+    '',
+    () =>
+      mode === 'live'
+        ? stopRecording()
+        : ((alternating = hearing = false), startRecording(onRecording)),
+    {
+      id: 'rec',
+    },
+  );
+  const hearMine = () => {
+    looping = alternating = false;
+    hearing = !hearing;
+    hearing
+      ? play(myRecording, {
+          then: () => {
+            hearing = false;
+            draw();
+          },
+        })
+      : stopSound();
+    draw();
+  };
+  let hearWhenDone = false;
+  const listenButton = button(
+    '듣기',
+    () => {
+      if (mode === 'live') {
+        hearWhenDone = true;
+        stopRecording();
+      } else {
+        hearMine();
+      }
+    },
+    { id: 'my' },
+  );
+  const alternateButton = button(
+    '번갈아 듣기',
+    () => {
+      looping = hearing = false;
+      alternating = !alternating;
+      // 원본과 내 녹음을 한 번씩만 들려주고 멈춘다. 재생 중에 다시 누르면 멈춘다
+      if (alternating) {
+        play(soundUrl(line), {
+          rate: speed,
+          then: () =>
+            play(myRecording, {
+              then: () => {
+                alternating = false;
+                draw();
+              },
+            }),
+        });
+      } else {
+        stopSound();
+      }
+      draw();
+    },
+    { id: 'ab' },
+  );
+  const ratingButtons = ['막힘', '버벅', '술술'].map((text, number) =>
+    button('', () => {
+      rating = number;
+      msg('');
+      if (!answerOpen) {
+        answerButton.click();
+      } else {
+        draw();
+      }
+    }),
+  );
+  // 녹음하고 막힘, 버벅, 술술까지 골라야 넘어간다. 마이크를 쓸 수 없으면 녹음은 건너뛴다. 되돌아온 카드는 이미 한 것이다
+  const missing = () =>
+    [
+      !earlier && !micBlocked && !myRecording && mode !== 'live' && '녹음',
+      rating === null && '난이도',
+    ].filter(Boolean);
+  const nextButton = button(
+    '다음 ›',
+    () => {
+      const lacking = missing();
+      if (lacking.length) {
+        return msg(
+          {
+            녹음: '먼저 🎤 녹음을 눌러 말해 주세요.',
+            난이도: '막힘, 버벅, 술술 중에서 하나를 골라 주세요.',
+            '녹음,난이도': '먼저 녹음하고, 막힘, 버벅, 술술 중에서 하나를 골라 주세요.',
+          }[lacking],
+        );
+      }
+      msg('');
+      passedCards = passedCards.filter((entry) => entry.line !== line);
+      if (earlier?.rating !== rating) {
+        const saved = progress[line.dialogue.id];
+        if (isTodayDialogue(line.dialogue) && saved.day < today()) {
+          saved.on = today();
+        }
+        const was = earlier ? state : (saved.c[line.id] ?? state);
+        saved.c[line.id] = nextState(was, rating);
+        saveProgress(line.dialogue.id);
+        recordRating(line.id, rating);
+        passedCards.push({ line, was, rating });
+      } else {
+        passedCards.push(earlier);
+      }
+      goNext();
+    },
+    { id: 'next' },
+  );
+  const previousButton = button(
+    '‹ 이전',
+    () => {
+      msg('');
+      returnedCards.push(earlier || { line });
+      openCard(passedCards.pop());
+    },
+    { id: 'prev', 'aria-label': '이전 카드', disabled: !passedCards.length },
+  );
+  const soonText = (nextOne) => whenText(nextOne, line.dialogue);
+  const onRecording = (newMode) => {
+    mode = newMode;
+    draw();
+    if (newMode === 'done' && hearWhenDone) {
+      hearWhenDone = false;
+      hearMine();
+    }
+  };
+  function draw() {
+    answerButton.replaceChildren(
+      ...(answerOpen
+        ? [make('b', { lang: 'fr' }, line.fr), '누르면 다시 들려요']
+        : ['답 보기 (프랑스어)']),
+    );
+    speedButtons.forEach((btn, index) =>
+      btn.setAttribute('aria-pressed', String(SPEEDS[index] === speed)),
+    );
+    loopButton.disabled = !answerOpen;
+    loopButton.className = looping ? 'main' : '';
+    loopButton.textContent = looping ? '반복 끄기' : '무한 반복';
+    loopButton.setAttribute('aria-pressed', String(looping));
+    recordButton.textContent = { wait: '준비 중…', live: '멈추기' }[mode] || '녹음';
+    recordButton.disabled = mode === 'wait';
+    recordButton.className = mode === 'live' ? 'rec' : '';
+    listenButton.disabled = (mode !== 'live' && !myRecording) || mode === 'wait';
+    listenButton.textContent = mode === 'live' ? '멈추고 듣기' : hearing ? '멈추기' : '듣기';
+    listenButton.className = hearing ? 'on' : '';
+    alternateButton.className = alternating ? 'main' : '';
+    alternateButton.textContent = alternating ? '듣는 중 (멈추기)' : '번갈아 듣기';
+    alternateButton.disabled = !myRecording || !answerOpen || mode === 'live';
+    ratingButtons.forEach((btn, number) => {
+      btn.className = 'p' + number;
+      btn.setAttribute('aria-pressed', rating === number);
+      btn.replaceChildren(
+        ['막힘', '버벅', '술술'][number],
+        make('small', {}, soonText(nextState(state, number))),
+      );
+    });
+    nextButton.className = missing().length ? '' : 'main';
+  }
+  // 화면에 나오는 순서: 남은 수, 제목, 한국어와 답, 속도, 녹음, 평가, 이전과 다음
+  show(
+    counts,
+    make('p', { className: 'sub ttl' }, `${line.dialogue.n + 1}. ${line.dialogue.t}`),
+    make(
+      'div',
+      { className: 'box say' },
+      make(
+        'div',
+        { className: 'ko' },
+        make('small', {}, previousLine ? `앞 문장: ${previousLine.ko}` : '첫 문장'),
+        line.ko,
+      ),
+      answerButton,
+    ),
+    make(
+      'div',
+      { className: 'spd' },
+      make('div', { className: 'seg', role: 'group', 'aria-label': '속도' }, ...speedButtons),
+      loopButton,
+    ),
+    make('div', { className: 'row' }, recordButton, listenButton, alternateButton),
+    make('div', { className: 'row g' }, ...ratingButtons),
+    make('div', { className: 'row nav' }, previousButton, nextButton),
+  );
+  tab('mis');
+  draw();
+}

@@ -1,0 +1,246 @@
+// "듣기·섀도잉" 탭: 대화 전체를 이어서 듣거나 한 문장씩 따라 말하기
+
+// 듣기·섀도잉 탭: 오늘 대화가 먼저 나오고, 다른 대화로 바꿀 수 있다. 진도에는 영향이 없다
+let listenDialogue = null;
+let textView = 'ko'; // 앱을 열면 늘 한글만 보인다
+
+// 듣기 탭을 연다
+function listen() {
+  lesson(
+    listenDialogue || todayDialogue() || startedDialogues().at(-1) || pack.dialogues[0],
+    listen,
+  );
+}
+
+// 대화 하나를 전체 듣기 화면으로 보여 준다
+function lesson(dialogue, back) {
+  discardRecording();
+  stopSound();
+  // 전체 듣기: 리스닝은 이어서, 섀도잉은 문장마다 따라 말할 시간을 두고 들려준다
+  let runId = 0;
+  let timer = 0;
+  const stop = () => {
+    runId++;
+    clearTimeout(timer);
+    stopSound();
+    draw(-1);
+  };
+  const start = () => {
+    const id = ++runId;
+    stopSound();
+    let index = 0;
+    let count = 0;
+    const playNext = () => {
+      if (id !== runId) {
+        return;
+      }
+      draw(index);
+      play(soundUrl(dialogue.lines[index]), {
+        rate: speed,
+        then: () => {
+          if (id !== runId) {
+            return;
+          }
+          const wait = shadowing ? (audio.duration / speed) * 1200 + 600 : 350;
+          if (shadowing) {
+            draw(index, true);
+          }
+          if (++count >= repeatCount) {
+            count = 0;
+            index++;
+          }
+          if (index >= dialogue.lines.length) {
+            timer = setTimeout(() => id === runId && stop(), shadowing ? wait : 0);
+            return;
+          }
+          timer = setTimeout(playNext, wait);
+        },
+      });
+    };
+    playNext();
+  };
+  const draw = (index, speaking) => {
+    const isPlaying = index >= 0;
+    playButton.setAttribute(
+      'aria-label',
+      isPlaying ? '멈추기' : shadowing ? '섀도잉 시작' : '리스닝 시작',
+    );
+    status.textContent = isPlaying
+      ? `${speaking ? '따라 말하세요' : '듣는 중'} · ${index + 1} / ${dialogue.lines.length}`
+      : shadowing
+        ? '한 문장씩 듣고 따라 말해요'
+        : '처음부터 끝까지 이어서 들어요';
+    status.classList.toggle('say', !!speaking);
+    playButton.dataset.on = isPlaying ? 1 : '';
+    app
+      .querySelectorAll('.lines li')
+      .forEach(
+        (row, number) => (row.className = number === index ? (speaking ? 'had' : 'now') : ''),
+      );
+    if (isPlaying) {
+      app.querySelectorAll('.lines li')[index].scrollIntoView({ block: 'nearest' });
+    }
+  };
+  const playButton = button('', () => (playButton.dataset.on ? stop() : start()), { id: 'play' });
+  const status = make('p', { id: 'tell' });
+  const choices = (list, get, set) => {
+    const mark = (value) =>
+      buttons.forEach((btn, index) =>
+        btn.setAttribute('aria-pressed', String(list[index][0] === value)),
+      );
+    const buttons = list.map(([value, text]) =>
+      button(text, () => {
+        set(value);
+        mark(value);
+      }),
+    );
+    mark(get);
+    return buttons;
+  };
+  // 소리에 관한 것을 바꾸면 듣던 중에는 처음부터 다시 들려준다
+  const restart = (change) => (value) => {
+    change(value);
+    playButton.dataset.on ? start() : draw(-1);
+  };
+  const choose = (name, list, get, set) => {
+    const select = make(
+      'select',
+      { 'aria-label': name, onchange: () => set(list[select.selectedIndex][0]) },
+      ...list.map(([value, text]) => make('option', { selected: value === get }, text)),
+    );
+    return make('label', {}, name, select);
+  };
+  const player = make(
+    'div',
+    { className: 'player' },
+    make(
+      'div',
+      { className: 'seg mode', role: 'group', 'aria-label': '방식' },
+      ...choices(
+        [
+          [false, '리스닝'],
+          [true, '섀도잉'],
+        ],
+        shadowing,
+        restart((value) => (shadowing = value)),
+      ),
+    ),
+    make(
+      'div',
+      { className: 'deck' },
+      choose(
+        '반복',
+        [1, 2, 3, 4, 5].map((value) => [value, value + '회']),
+        repeatCount,
+        restart((value) => (repeatCount = value)),
+      ),
+      playButton,
+      choose(
+        '속도',
+        SPEEDS.map((value) => [value, speedText(value)]),
+        speed,
+        restart((value) => (speed = value)),
+      ),
+    ),
+    status,
+  );
+  const list = make(
+    'ul',
+    { className: 'lines' },
+    ...dialogue.lines.map((sentence) =>
+      make(
+        'li',
+        {},
+        button(
+          '',
+          () => {
+            stop();
+            play(soundUrl(sentence), { rate: speed });
+          },
+          {},
+        ),
+      ),
+    ),
+  );
+  const showText = (value) => (list.className = 'lines v-' + value);
+  const viewPicker = make(
+    'div',
+    { className: 'seg eye', role: 'group', 'aria-label': '글 보기' },
+    ...choices(
+      [
+        ['ko', '한글만'],
+        ['fr', '프랑스어만'],
+        ['all', '둘 다'],
+      ],
+      textView,
+      (value) => {
+        textView = value;
+        showText(value);
+      },
+    ),
+  );
+  showText(textView);
+  const isListenTab = back === listen;
+  const dialoguePicker = isListenTab
+    ? make(
+        'select',
+        {
+          id: 'which',
+          'aria-label': '대화 고르기',
+          onchange: () => {
+            listenDialogue = pack.dialogues[dialoguePicker.value];
+            listen();
+          },
+        },
+        ...pack.dialogues.map((item) =>
+          make(
+            'option',
+            { value: String(item.n), selected: item === dialogue },
+            `${item.n + 1}. ${item.t}${item === todayDialogue() ? ' (오늘)' : ''}`,
+          ),
+        ),
+      )
+    : null;
+  show(
+    !isListenTab
+      ? button(
+          '돌아가기',
+          () => {
+            stop();
+            back();
+          },
+          { id: 'list' },
+        )
+      : null,
+    make('p', { className: 'sub' }, dialogueLabel(dialogue)),
+    dialoguePicker || make('h1', {}, dialogue.t),
+    player,
+    viewPicker,
+    list,
+    !isListenTab && TALK[dialogue.id]
+      ? button(
+          "Let's have a talk" + (doneQuestions(dialogue) ? ' ✓' : ''),
+          () => {
+            stop();
+            talk(dialogue, 0, () => lesson(dialogue, back));
+          },
+          { id: 'talk' },
+        )
+      : null,
+  );
+  draw(-1);
+  tab(isListenTab ? 'ear' : 'mis');
+  leaveScreen = stop;
+  app.querySelectorAll('.lines button').forEach((btn, index) => {
+    const sentence = dialogue.lines[index];
+    btn.append(
+      make('small', {}, sentence.w),
+      make('b', { lang: 'fr' }, sentence.fr),
+      make('span', {}, sentence.ko),
+    );
+    const item = progress[dialogue.id] && allCards().find((entry) => entry.line === sentence);
+    if (item) {
+      btn.append(make('small', {}, nextText(item)));
+    }
+  });
+}

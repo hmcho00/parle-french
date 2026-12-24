@@ -1,0 +1,359 @@
+// 진도와 학습 기록: 문장마다 어디까지 외웠는지, 날마다 무엇을 했는지 저장하고 온라인과 맞춘다
+//
+// 저장된 자료에서는 이름을 한 글자로 줄여 쓴다. 이미 저장된 진도를 계속 읽어야 해서 이 글자들은 바꾸면 안 된다.
+//   progress['d01'] = { day: 배우기 시작한 날, on: 오늘로 이어진 날, c: { '01-01': 문장 상태, … } }
+//   문장 상태의 s: 0 새 문장, 1 배우는 중, 2 복습, 3 다시 배우는 중
+//             k: 배우는 단계(0은 1분, 1은 10분)   d: 다음에 나올 때(s가 1이나 3이면 시각, 2면 날짜)
+//             v: 복습 간격(일)   e: 쉬움 정도(클수록 간격이 빨리 늘어남)   t: 마지막으로 평가한 시각
+//   대화 파일의 문장: id 번호, w 말하는 사람, ko 한국어, fr 프랑스어, a 음성
+
+// 대화 파일. 대본과 음성이 모두 들어 있고, 고르기 전에는 null
+let pack = null;
+
+// 고른 파일이 진짜 대화 파일인지 확인한다
+const isDialogueFile = (file) =>
+  file &&
+  file.app === 'fr-talk' &&
+  Array.isArray(file.dialogues) &&
+  file.dialogues.length &&
+  file.dialogues.every(
+    (dialogue) =>
+      dialogue.id &&
+      dialogue.lines?.length &&
+      dialogue.lines.every((sentence) => sentence.id && sentence.ko && sentence.fr && sentence.a),
+  );
+
+// 대화 파일을 앱에서 쓸 수 있게 준비한다. 대화와 문장에 순서 번호를 붙인다
+const setPack = (file) => {
+  pack = file;
+  file.dialogues.forEach((dialogue, n) => {
+    dialogue.n = n;
+    dialogue.lines.forEach((sentence, i) => {
+      sentence.dialogue = dialogue;
+      sentence.index = i;
+    });
+  });
+};
+
+// 카드: s 상태(0 새 문장, 1 배우는 중, 2 복습, 3 다시 배우는 중) k 단계 d 다음(1,3은 시각, 2는 날짜) v 간격(일) e 쉬움 정도 t 마지막으로 표시한 시각
+let progress = {};
+
+// 미리 해 보는 중이면 잠시 빼 둔 진짜 진도, 아니면 null
+let trial = null;
+
+// 온라인 저장소. 연결되기 전에는 null
+let db = null;
+
+// 온라인 저장은 하나가 끝나야 다음 것을 한다. 순서가 뒤바뀌지 않게 줄을 세운다
+let saveQueue = Promise.resolve();
+
+// 이 기기에 진도를 저장할 때 쓰는 이름
+const PROGRESS_KEY = 'fr-talk-progress';
+let lastError = ''; // 마지막으로 연결하지 못한 이유
+
+// 두 진도를 합친다. 문장마다 더 나중에 한 것이 남는다
+const merge = (id, incoming) => {
+  if (!incoming || !incoming.c) {
+    return;
+  }
+  const saved = (progress[id] ??= { day: incoming.day, c: {} });
+  saved.day = Math.min(saved.day, incoming.day);
+  if (incoming.on > (saved.on || 0)) {
+    saved.on = incoming.on;
+  }
+  for (const cardId in incoming.c) {
+    if (!saved.c[cardId] || incoming.c[cardId].t > saved.c[cardId].t) {
+      saved.c[cardId] = { ...incoming.c[cardId] };
+    }
+  }
+};
+
+// 진도를 이 기기에 저장한다
+const keepProgress = () => {
+  if (!trial) {
+    try {
+      localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
+    } catch {}
+  }
+};
+
+// 진도를 이 기기와 온라인에 모두 저장한다
+const saveProgress = (id) => {
+  keepProgress();
+  if (!db || trial) {
+    return;
+  }
+  saveQueue = saveQueue
+    .then(() => db.doc('cards/' + id).set(JSON.parse(JSON.stringify(progress[id]))))
+    .then(
+      () => msg(''),
+      () =>
+        msg('진도를 온라인에 저장하지 못했어요. 이 기기에는 저장됐고, 다음에 열 때 다시 보내요.'),
+    );
+};
+
+// 앱을 켤 때 저장된 진도를 읽는다. 이 기기 것을 먼저 읽고 온라인 것과 합친다
+async function loadProgress() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PROGRESS_KEY) || '{}');
+    for (const key in saved) {
+      merge(key, saved[key]);
+    }
+  } catch {}
+  try {
+    mergeSettings(JSON.parse(localStorage.getItem('fr-talk-limit')));
+  } catch {}
+  try {
+    mergeRecords(JSON.parse(localStorage.getItem('fr-talk-log')));
+  } catch {}
+  if (!window.cloud?.use) {
+    return;
+  }
+  const store = await Promise.race([
+    cloud.use('db').catch(() => null),
+    new Promise((resolve) => setTimeout(resolve, 1e4, null)),
+  ]);
+  if (!store) {
+    msg('진도를 다른 기기와 맞추지 못했어요. 지금은 이 기기에만 저장돼요.');
+    return;
+  }
+  try {
+    await connect(store);
+  } catch (e) {
+    lastError = e?.code || 'timeout';
+    msg('온라인 진도를 아직 못 읽었어요. 이 기기에 저장하면서 계속 다시 연결해 볼게요.');
+    retryConnect(store);
+  }
+}
+
+// 연결이 될 때까지 뒤에서 다시 해 본다. 되면 그동안 이 기기에 저장한 진도까지 맞춘다
+function retryConnect(store) {
+  setTimeout(
+    () =>
+      trial
+        ? retryConnect(store)
+        : connect(store).then(
+            async () => {
+              if (!pack) {
+                return location.reload();
+              }
+              await Promise.all([loadTalks(), checkUploaded()]);
+              msg('진도를 온라인과 맞췄어요.');
+              if (document.getElementById('all')) {
+                home();
+              }
+            },
+            (error) => {
+              lastError = error?.code || 'timeout';
+              retryConnect(store);
+            },
+          ),
+    5e3,
+  );
+}
+
+// 온라인 진도를 읽어 이 기기 것과 합치고, 이 기기에만 있던 것은 온라인으로 보낸다
+async function connect(store) {
+  const snapshot = await Promise.race([
+    store.collection('cards').get(),
+    new Promise((_, reject) => setTimeout(reject, 1e4)),
+  ]);
+  const online = {};
+  snapshot.docs.forEach((doc) => {
+    online[doc.id] = JSON.stringify(doc.data());
+    merge(doc.id, doc.data());
+    if (doc.id === 'settings') {
+      mergeSettings(doc.data());
+    }
+    if (doc.id.startsWith('log-')) {
+      mergeRecords(doc.data());
+    }
+  });
+  db = store;
+  keepProgress();
+  for (const id of new Set(Object.keys(records).map((day) => recordId(+day)))) {
+    const there = online[id] && JSON.parse(online[id]).days;
+    const here = recordsOfMonth(id);
+    if (
+      !there ||
+      Object.keys(here).some(
+        (day) =>
+          !there[day] ||
+          ['n', 'v', 'a'].some((field) => here[day][field] && !there[day][field]) ||
+          Object.keys(here[day].r).some(
+            (cardId) => !there[day].r[cardId] || there[day].r[cardId][1] < here[day].r[cardId][1],
+          ),
+      )
+    ) {
+      saveRecords(id);
+    }
+  }
+  keepRecords();
+  for (const dialogueId in progress) {
+    const there = online[dialogueId] && JSON.parse(online[dialogueId]);
+    if (
+      !there ||
+      Object.keys(progress[dialogueId].c).some(
+        (cardId) => !there.c[cardId] || there.c[cardId].t < progress[dialogueId].c[cardId].t,
+      )
+    ) {
+      saveProgress(dialogueId);
+    }
+  }
+  store.collection('cards').onSnapshot(receiveProgress, () => {});
+}
+
+// 다른 기기에서 온 진도. 미리 해 보는 동안에 오면 끝난 뒤에 합친다
+const receiveProgress = (snapshot) => {
+  if (trial) {
+    return trial.waiting.push(snapshot);
+  }
+  snapshot.docs.forEach((doc) => {
+    merge(doc.id, doc.data());
+    if (doc.id.startsWith('log-')) {
+      mergeRecords(doc.data());
+    }
+  });
+  keepProgress();
+  keepRecords();
+};
+
+// records[날짜]={r:{문장:[결과 0~2, 시각]}, n:진도 달성, v:복습 달성, a:그날 미션을 모두 달성}
+const records = {};
+
+// 그 날의 기록이 들어갈 문서 이름. 예: log-2026-12
+const recordId = (day) => 'log-' + dateText(day).slice(0, 7);
+
+// 두 기기의 기록을 합친다
+const mergeRecords = (incoming) => {
+  for (const day in incoming?.days || {}) {
+    const mine = (records[day] ??= { r: {} });
+    const theirs = incoming.days[day];
+    for (const field of ['n', 'v', 'a']) {
+      if (theirs[field]) {
+        mine[field] = 1;
+      }
+    }
+    for (const cardId in theirs.r) {
+      if (!mine.r[cardId] || theirs.r[cardId][1] > mine.r[cardId][1]) {
+        mine.r[cardId] = [...theirs.r[cardId]];
+      }
+    }
+  }
+};
+
+// 한 달치 기록만 고른다
+const recordsOfMonth = (id) =>
+  Object.fromEntries(Object.entries(records).filter(([day]) => recordId(+day) === id));
+
+// 기록을 이 기기에 저장한다
+const keepRecords = () => {
+  if (!trial) {
+    try {
+      localStorage.setItem('fr-talk-log', JSON.stringify({ days: records }));
+    } catch {}
+  }
+};
+
+// 기록을 이 기기와 온라인에 모두 저장한다
+const saveRecords = (id) => {
+  keepRecords();
+  if (db && !trial) {
+    saveQueue = saveQueue
+      .then(() =>
+        db.doc('cards/' + id).set({ days: JSON.parse(JSON.stringify(recordsOfMonth(id))) }),
+      )
+      .catch(() => msg('학습 기록을 온라인에 저장하지 못했어요. 이 기기에는 저장됐어요.'));
+  }
+};
+
+// 막힘, 버벅, 술술을 고를 때마다 오늘 기록에 남긴다
+const recordRating = (cardId, rating) => {
+  const day = today();
+  (records[day] ??= { r: {} }).r[cardId] = [rating, Date.now()];
+  updateAchievements();
+  saveRecords(recordId(day));
+};
+
+// 오늘 미션을 달성했는지 보고 기록한다. 새로 달성한 것이 있으면 true
+function updateAchievements() {
+  if (!studyDay(today())) {
+    return false;
+  }
+  const day = today();
+  const left = countLeft();
+  const record = (records[day] ??= { r: {} });
+  const before = [record.n, record.v, record.a].join();
+  if (!left.newCount && todayDialogue()) {
+    record.n = 1;
+  }
+  if (!left.reviewCount && reviewedToday()) {
+    record.v = 1;
+  }
+  if (!left.newCount && !left.reviewCount) {
+    record.a = 1;
+  }
+  return [record.n, record.v, record.a].join() !== before;
+}
+
+// 그날 말한 문장 수. 기록이 생기기 전에 한 것은 문장의 마지막 날짜로 채운다
+const spokenCount = (day) =>
+  new Set([
+    ...Object.keys(records[day]?.r || {}),
+    ...allCards()
+      .filter((item) => item.state.t > 1 && today(item.state.t) === day)
+      .map((item) => item.line.id),
+  ]).size;
+
+// 문장마다 그날까지 마지막으로 고른 표시
+const lastRatings = (until = today()) => {
+  const result = {};
+  for (const day in records) {
+    if (+day <= until) {
+      for (const cardId in records[day].r) {
+        if (!result[cardId] || records[day].r[cardId][1] > result[cardId][1]) {
+          result[cardId] = records[day].r[cardId];
+        }
+      }
+    }
+  }
+  return result;
+};
+
+// 처음 공부한 날
+const firstDay = () =>
+  Math.min(
+    today(),
+    ...Object.keys(records).map(Number),
+    ...Object.values(progress)
+      .filter((saved) => saved.c)
+      .map((saved) => saved.day),
+  );
+
+// 미리 해 보기: 시작하는 날 전에 첫 대화를 카드까지 그대로 해 본다. 진도와 기록을 잠시 빼 두었다가 끝나면 되돌리고, 아무것도 저장하지 않는다
+function startTrial() {
+  trial = { progress, records: { ...records }, waiting: [] };
+  progress = {};
+  for (const day in records) {
+    delete records[day];
+  }
+  mission = 'new';
+  msg('미리 해 보기예요. 기록은 남지 않아요.');
+  showNextCard();
+}
+
+// 미리 해 보기를 끝내고 진짜 진도를 되돌린다
+function endTrial() {
+  if (!trial) {
+    return;
+  }
+  const saved = trial;
+  progress = saved.progress;
+  for (const day in records) {
+    delete records[day];
+  }
+  Object.assign(records, saved.records);
+  trial = null;
+  saved.waiting.forEach(receiveProgress);
+  msg('');
+}
