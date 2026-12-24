@@ -4,7 +4,7 @@ const app=document.getElementById('app'),msg=t=>document.getElementById('msg').t
 // 탭 네 개. 첫 화면들에서만 보이고, 카드나 말하기를 하는 동안에는 숨긴다
 const nav=document.getElementById('tabs');let halt=null;
 const show=(...n)=>{halt?.();halt=null;nav.hidden=true;app.replaceChildren(...n.filter(Boolean));scrollTo(0,0)};
-const tab=id=>{nav.hidden=false;nav.replaceChildren(...[['mis','오늘의 미션',home],['ear','듣기·섀도잉',listen],['lht','토크',talks],['eval','진도 평가',stats]].map(([k,t,f])=>{const b=$('button',{type:'button',id:'t-'+k,onclick:()=>{msg('');f()}},t);if(k===id)b.setAttribute('aria-current','page');return b}))};
+const tab=id=>{nav.hidden=false;nav.replaceChildren(...[['mis','오늘의 미션',home],['ear','듣기·섀도잉',listen],['lht','토크',talks],['eval','진도 평가',stats]].map(([k,t,f])=>{const b=$('button',{type:'button',id:'t-'+k,onclick:()=>{endTry();msg('');f()}},t);if(k===id)b.setAttribute('aria-current','page');return b}))};
 const MIN=6e4,DAY=864e5;
 // 하루는 새벽 2시에 바뀐다(코햄케어 제출 마감과 같게)
 const CUT=2;
@@ -18,11 +18,11 @@ const usePack=p=>{pack=p;p.dialogues.forEach((d,n)=>{d.n=n;d.lines.forEach((l,i)
 
 /* ---------- 진도: 문장 번호와 날짜만 저장. 대본과 음성은 들어가지 않는다 ---------- */
 // 카드: s 상태(0 새 문장, 1 배우는 중, 2 복습, 3 다시 배우는 중) k 단계 d 다음(1,3은 시각, 2는 날짜) v 간격(일) e 쉬움 정도 t 마지막으로 표시한 시각
-let S={},db=null,chain=Promise.resolve();
+let S={},trial=null,db=null,chain=Promise.resolve();
 const LS='fr-talk-progress';
 const merge=(id,x)=>{if(!x||!x.c)return;const a=S[id]??={day:x.day,c:{}};a.day=Math.min(a.day,x.day);if(x.on>(a.on||0))a.on=x.on;for(const k in x.c)if(!a.c[k]||x.c[k].t>a.c[k].t)a.c[k]={...x.c[k]}};
-const keep=()=>{try{localStorage.setItem(LS,JSON.stringify(S))}catch{}};
-const save=id=>{keep();if(!db)return;chain=chain.then(()=>db.doc('cards/'+id).set(JSON.parse(JSON.stringify(S[id])))).then(()=>msg(''),()=>msg('진도를 온라인에 저장하지 못했어요. 이 기기에는 저장됐고, 다음에 열 때 다시 보내요.'))};
+const keep=()=>{if(!trial)try{localStorage.setItem(LS,JSON.stringify(S))}catch{}};
+const save=id=>{keep();if(!db||trial)return;chain=chain.then(()=>db.doc('cards/'+id).set(JSON.parse(JSON.stringify(S[id])))).then(()=>msg(''),()=>msg('진도를 온라인에 저장하지 못했어요. 이 기기에는 저장됐고, 다음에 열 때 다시 보내요.'))};
 async function loadProgress(){
   try{const l=JSON.parse(localStorage.getItem(LS)||'{}');for(const k in l)merge(k,l[k])}catch{}
   try{takeLimit(JSON.parse(localStorage.getItem('fr-talk-limit')))}catch{}
@@ -34,7 +34,7 @@ async function loadProgress(){
 }
 let why=''; // 마지막으로 연결하지 못한 이유
 // 연결이 될 때까지 뒤에서 다시 해 본다. 되면 그동안 이 기기에 저장한 진도까지 맞춘다
-function later(d){setTimeout(()=>connect(d).then(async()=>{
+function later(d){setTimeout(()=>trial?later(d):connect(d).then(async()=>{
     if(!pack)return location.reload();
     await Promise.all([talkLoad(),checkUp()]);msg('진도를 온라인과 맞췄어요.');
     if(document.getElementById('all'))home();
@@ -46,7 +46,7 @@ async function connect(d){
     for(const id of new Set(Object.keys(LOG).map(T=>logId(+T)))){const o=got[id]&&JSON.parse(got[id]).days,m=logDays(id);if(!o||Object.keys(m).some(T=>!o[T]||['n','v','a'].some(f=>m[T][f]&&!o[T][f])||Object.keys(m[T].r).some(k=>!o[T].r[k]||o[T].r[k][1]<m[T].r[k][1])))saveLog(id)}
     keepLog();
     for(const k in S){const g=got[k]&&JSON.parse(got[k]);if(!g||Object.keys(S[k].c).some(c=>!g.c[c]||g.c[c].t<S[k].c[c].t))save(k)}
-    d.collection('cards').onSnapshot(q=>{q.docs.forEach(x=>{merge(x.id,x.data());if(x.id.startsWith('log-'))takeLog(x.data())});keep();keepLog()},()=>{});
+    d.collection('cards').onSnapshot(take,()=>{});
 }
 
 /* ---------- 대화 파일을 이 앱의 비공개 저장소에 올리고 내려받기(소유자만 읽고 쓴다) ---------- */
@@ -71,8 +71,8 @@ async function download(m){
 const LOG={},ymd=T=>new Date(T*DAY).toISOString().slice(0,10),logId=T=>'log-'+ymd(T).slice(0,7);
 const takeLog=x=>{for(const T in x?.days||{}){const a=LOG[T]??={r:{}},b=x.days[T];for(const f of['n','v','a'])if(b[f])a[f]=1;for(const k in b.r)if(!a.r[k]||b.r[k][1]>a.r[k][1])a.r[k]=[...b.r[k]]}};
 const logDays=id=>Object.fromEntries(Object.entries(LOG).filter(([T])=>logId(+T)===id));
-const keepLog=()=>{try{localStorage.setItem('fr-talk-log',JSON.stringify({days:LOG}))}catch{}};
-const saveLog=id=>{keepLog();if(db)chain=chain.then(()=>db.doc('cards/'+id).set({days:JSON.parse(JSON.stringify(logDays(id)))})).catch(()=>msg('학습 기록을 온라인에 저장하지 못했어요. 이 기기에는 저장됐어요.'))};
+const keepLog=()=>{if(!trial)try{localStorage.setItem('fr-talk-log',JSON.stringify({days:LOG}))}catch{}};
+const saveLog=id=>{keepLog();if(db&&!trial)chain=chain.then(()=>db.doc('cards/'+id).set({days:JSON.parse(JSON.stringify(logDays(id)))})).catch(()=>msg('학습 기록을 온라인에 저장하지 못했어요. 이 기기에는 저장됐어요.'))};
 const logRate=(k,g)=>{const T=today();(LOG[T]??={r:{}}).r[k]=[g,Date.now()];tally();saveLog(logId(T))};
 // 오늘 미션이 어디까지 됐는지 보고, 새로 달성했으면 기록한다
 function left(){const m=mission,f=fresh();mission='new';const n=queue();mission='rev';const v=queue();mission=m;return{f,qn:n,qr:v,n:f?f.lines.length:n.nw.length+n.lr.length,v:v.rv.length+v.lr.length}}
@@ -89,6 +89,11 @@ function dayBox(T,top,first=firstDay()){
   const e=$('div',{className:'day',role:'img','aria-label':`${+ymd(T).slice(5,7)}월 ${+ymd(T).slice(8)}일 ${name}`});
   e.append(...(top?[$('small',{},top)]:[]),$('b',{className:[x.n&&'n',x.v&&'v',miss&&'miss',T===now&&'now'].filter(Boolean).join(' ')},$('span',{},String(+ymd(T).slice(8)))));return e}
 
+// 다른 기기에서 온 진도. 미리 해 보는 동안에 오면 끝난 뒤에 합친다
+const take=q=>{if(trial)return trial.q.push(q);q.docs.forEach(x=>{merge(x.id,x.data());if(x.id.startsWith('log-'))takeLog(x.data())});keep();keepLog()};
+// 미리 해 보기: 시작하는 날 전에 첫 대화를 카드까지 그대로 해 본다. 진도와 기록을 잠시 빼 두었다가 끝나면 되돌리고, 아무것도 저장하지 않는다
+function tryOut(){trial={S,LOG:{...LOG},q:[]};S={};for(const T in LOG)delete LOG[T];mission='new';msg('미리 해 보기예요. 기록은 남지 않아요.');step()}
+function endTry(){if(!trial)return;const t=trial;S=t.S;for(const T in LOG)delete LOG[T];Object.assign(LOG,t.LOG);trial=null;t.q.forEach(take);msg('')}
 /* ---------- 앵키 규칙: 1분, 10분, 1일, 그다음은 간격 × 2.5 ---------- */
 const STEPS=[1,10];
 function rate(c,g,now=Date.now()){ // g: 0 막힘, 1 버벅, 2 술술
@@ -118,7 +123,7 @@ const seen=()=>pack.dialogues.filter(d=>S[d.id]);
 const cards=()=>seen().flatMap(d=>d.lines.map(l=>({l,c:S[d.id].c[l.id]??{s:0,k:0,d:0,v:0,e:2.5,t:0}})));
 // 일주일에 대화 1개에서 3개. 새 대화를 배우는 요일(월=0)이고, 빠진 날이 있으면 다음 평일에 이어서 배운다
 const START=Date.UTC(2026,11,28)/DAY,SLOTS={1:[0],2:[0,2],3:[0,1,3]};
-const wday=T=>(T+3)%7,monday=T=>T-wday(T),studyDay=T=>T>=START&&wday(T)<5;
+const wday=T=>(T+3)%7,monday=T=>T-wday(T),studyDay=T=>!!trial||T>=START&&wday(T)<5;
 const nextStudy=T=>{while(!studyDay(T))T++;return T};
 // 다 못 외운 대화는 다음 평일에 그날의 대화로 이어진다
 const undone=d=>d.lines.some(l=>(S[d.id].c[l.id]?.s??0)<2);
@@ -175,6 +180,7 @@ function queue(){
 }
 
 /* ---------- 소리와 녹음. 녹음은 저장하거나 보내지 않는다 ---------- */
+const SPEEDS=[.5,.7,1,1.25,1.5],xs=v=>'x'+(v===1.25?v:v.toFixed(1));
 const au=new Audio();let speed=1,shadow=false,times=1,loop=false,mine=null,rec=null,auto=false,turn=0,after=null;
 au.onended=()=>{const f=after;after=null;f?.()};
 const url=l=>l.u??=URL.createObjectURL(new Blob([Uint8Array.from(atob(l.a),c=>c.charCodeAt(0))],{type:'audio/mpeg'}));
@@ -182,7 +188,7 @@ function play(src,{rate=1,rep=false,then=null}={}){after=then;au.loop=rep;au.src
 const hush=()=>{after=null;au.loop=false;au.pause()};
 // 마이크를 처음 허용하면 페이지가 새로 열린다. 하던 카드로 돌아오도록 표시해 둔다
 const MARK='fr-talk-back';let here=null;
-const mark=v=>{try{v?localStorage.setItem(MARK,JSON.stringify(v)):localStorage.removeItem(MARK)}catch{}};
+const mark=v=>{if(!trial)try{v?localStorage.setItem(MARK,JSON.stringify(v)):localStorage.removeItem(MARK)}catch{}};
 const backTalk=()=>{try{const v=JSON.parse(localStorage.getItem(MARK)),m=/^talk:(.+)-(\d)$/.exec(v?.id);if(!m)return null;mark();return Date.now()-v.t<3e5?{d:m[1],i:+m[2]}:null}catch{return null}};
 const back=()=>{try{const v=JSON.parse(localStorage.getItem(MARK));mark();return v&&Date.now()-v.t<3e5?cards().find(x=>x.l.id===v.id):null}catch{return null}};
 async function startRec(on){
@@ -240,7 +246,7 @@ const clock=()=>{const d=new Date(),c=Math.round(Date.UTC(d.getFullYear(),d.getM
 let drawn=0;
 setInterval(()=>{const e=document.getElementById('now');if(e&&drawn!==today())return home();if(e){const t=clock();if(e.textContent!==t)e.textContent=t}},5e3);
 function home(){
-  dropRec();hush();mission=null;drawn=today();
+  endTry();dropRec();hush();mission=null;drawn=today();
   const T=today(),off=!studyDay(T),cur=off?null:current(),go=m=>{mission=m;step()};
   const L=left(),{f,qr,n:nLeft,v:rLeft}=L;if(tally())saveLog(logId(T));
   const hasRev=rLeft||doneToday(),goals=!!cur||!!hasRev;
@@ -258,6 +264,7 @@ function home(){
   show($('p',{className:'sub',id:'now'},clock()),$('div',{className:'top'},$('h1',{},off?'쉬는 날이에요':nLeft+rLeft?'오늘의 미션':'오늘 미션 달성!'),B('인증 달력 보기',calendar,{id:'stamp'})),
     goals&&!off?hero(amount(L,cur,did),cur,nLeft,rLeft,did):null,strip,
     $('div',{className:'top',id:'next'},$('p',{},!off&&nLeft+rLeft?`이번 주 ${span(monday(T))}`:T<START?`${dateName(START)}에 시작해요`:`다음은 ${dateName(nx)}`+(tm?` · 복습 ${limit?Math.min(limit,tm):tm}문장`:'')+(newOn(nx)?' · 새 대화':'')),B('계획표 보기',planTable,{id:'plan'})),
+    T<START?opt('try','시작하기 전에 (기록은 안 남아요)','미리 해 보기',pack.dialogues[0],tryOut):null,
     cur?mis('new','오늘의 진도 · '+label(cur),`${cur.n+1}. ${cur.t}`,nLeft?(f?`새 문장 ${nLeft}개`:`남은 문장 ${nLeft}개`):'오늘 대화를 다 외웠어요',nLeft,()=>go('new')):null,
     !off&&seen().some(d=>!isToday(d))?mis('rev','지난 대화',`누적 복습`,rLeft?`오늘 남은 ${rLeft}문장`+(did?` · 끝낸 ${did}문장`:'')+(rest?` · 다음으로 미룬 ${rest}문장`:''):did?`오늘 ${did}문장을 복습했어요`+(rest?` · 다음으로 미룬 ${rest}문장`:''):'오늘은 복습할 문장이 없어요',rLeft,()=>go('rev')):null,
     recent?opt('ear2','한 번 더 연습 (안 해도 돼요)','섀도잉',recent,()=>{ear=recent;shadow=true;listen()}):null,
@@ -375,13 +382,13 @@ function lesson(d,look){
   const redo=f=>v=>{f(v);pl.dataset.on?go():paint(-1)};
   const small=(name,...bs)=>$('div',{className:'opts',role:'group','aria-label':name},$('span',{},name),$('div',{className:'seg'},...bs));
   const player=$('div',{className:'player'},$('div',{className:'mode',role:'group','aria-label':'방식'},...pick([[false,'리스닝','이어서 듣기'],[true,'섀도잉','듣고 따라 말하기']],shadow,redo(v=>shadow=v))),
-    small('반복',...pick([1,2,3,4,5].map(v=>[v,v+'회']),times,redo(v=>times=v))),small('속도',...pick([.5,.7,1].map(v=>[v,'x'+v.toFixed(1)]),speed,redo(v=>speed=v))),pl);
+    small('반복',...pick([1,2,3,4,5].map(v=>[v,v+'회']),times,redo(v=>times=v))),small('속도',...pick(SPEEDS.map(v=>[v,xs(v)]),speed,redo(v=>speed=v))),pl);
   // 글 보기: 오늘의 새 대화는 한글만 보여 주고 답 보기를 켜면 프랑스어도 나온다. 다른 곳에서는 셋 중에 고른다
   const list=$('ul',{className:'lines'},...d.lines.map(l=>$('li',{},B('',()=>{stop();play(url(l),{rate:speed})},{})))),see=v=>list.className='lines v-'+v;
   const ans=look?null:B('',()=>{const on=ans.getAttribute('aria-checked')!=='true';ans.setAttribute('aria-checked',String(on));see(on?'all':'ko')},{id:'peek',role:'switch','aria-checked':'false'});ans?.append($('span',{},'답 보기 (프랑스어)'),$('i'));
   const eye=ans||small('글',...pick([['all','둘 다'],['ko','한글만'],['fr','프랑스어만']],view,v=>{setView(v);see(v)}));see(look?view:'ko');
   const inTab=look===listen,sel=inTab?$('select',{id:'which','aria-label':'대화 고르기',onchange:()=>{ear=pack.dialogues[sel.value];listen()}},...pack.dialogues.map(x=>$('option',{value:String(x.n),selected:x===d},`${x.n+1}. ${x.t}${x===current()?' (오늘)':''}`))):null;
-  show(inTab?sel:look?B('돌아가기',()=>{stop();look()},{id:'list'}):null,$('p',{className:'sub'},(look?'':'오늘의 새 대화 · ')+label(d)),$('h1',{},d.t),player,
+  show(inTab?sel:look?B('돌아가기',()=>{stop();look()},{id:'list'}):null,$('p',{className:'sub'},(look?'':trial?'미리 해 보기 · ':'오늘의 새 대화 · ')+label(d)),$('h1',{},d.t),player,
     eye,list,
     look&&!inTab&&TALK[d.id]?B('Let\'s have a talk'+(talkDone(d)?' ✓':''),()=>{stop();talk(d,0,()=>lesson(d,look))},{id:'talk'}):null,
     look?null:B('문장 외우기 시작',()=>{stop();S[d.id]={day:today(),c:{}};d.lines.forEach(l=>S[d.id].c[l.id]={s:0,k:0,d:0,v:0,e:2.5,t:1});save(d.id);step()},{className:'main',id:'learn'}));
@@ -394,7 +401,7 @@ function card({l,c}){
   const count=$('div',{className:'count'},...[['새 문장',q.nw.length],['배우는 중',q.lr.length],['복습',q.rv.length]].map(([a,b])=>$('span',{},a+' ',$('b',{},String(b)))),B('그만하기',home));
   const ans=B('답 보기 (프랑스어)',()=>{if(!open){open=true;stopRec()}orig();draw()},{className:'ans',id:'ans'});
   const orig=()=>{alt=false;play(url(l),{rate:speed,rep:loop})};
-  const sp=[.5,.7,1].map(v=>B('x'+v.toFixed(1),()=>{speed=v;if(open)orig();draw()}));
+  const sp=SPEEDS.map(v=>B(xs(v),()=>{speed=v;if(open)orig();draw()}));
   const lp=B('무한 반복',()=>{loop=!loop;alt=false;loop?orig():hush();draw()});
   const rc=B('',()=>mode==='live'?stopRec():(alt=false,startRec(on)),{id:'rec'});
   const hear=()=>{loop=alt=false;play(mine);draw()};let want=false;
@@ -408,15 +415,15 @@ function card({l,c}){
   const on=m=>{mode=m;draw();if(m==='done'&&want){want=false;hear()}};
   function draw(){
     ans.replaceChildren(...(open?[$('b',{lang:'fr'},l.fr),'누르면 다시 들려요']:['답 보기 (프랑스어)']));
-    sp.forEach((b,i)=>b.classList.toggle('on',[.5,.7,1][i]===speed));
-    lp.disabled=!open;lp.classList.toggle('on',loop);
+    sp.forEach((b,i)=>b.setAttribute('aria-pressed',String(SPEEDS[i]===speed)));
+    lp.disabled=!open;lp.className=loop?'main':'';lp.textContent=loop?'반복 끄기':'무한 반복';lp.setAttribute('aria-pressed',String(loop));
     rc.textContent={idle:'녹음 시작',wait:'마이크 준비 중…',live:'녹음 멈추기',done:'다시 녹음',off:'녹음 시작'}[mode];rc.disabled=mode==='wait';rc.className=mode==='live'?'rec':'';
     my.disabled=mode!=='live'&&!mine||mode==='wait';my.textContent=mode==='live'?'멈추고 듣기':'내 녹음 듣기';ab.className=alt?'main':'';ab.textContent=alt?'듣는 중 (멈추기)':'번갈아 듣기';ab.disabled=!mine||!open||mode==='live';
-    gs.forEach((b,g)=>{b.disabled=!open;b.className=pick===g?'p'+g:'';b.setAttribute('aria-pressed',pick===g);b.replaceChildren(['막힘','버벅','술술'][g],$('small',{},soon(rate(c,g))))});
+    gs.forEach((b,g)=>{b.disabled=!open;b.className='p'+g;b.setAttribute('aria-pressed',pick===g);b.replaceChildren(['막힘','버벅','술술'][g],$('small',{},soon(rate(c,g))))});
     nx.disabled=pick===null;
   }
   show(count,$('div',{className:'box'},$('div',{className:'ko'},$('small',{},prev?`${l.d.t} · 앞 문장: ${prev.ko}`:`${l.d.t} · 첫 문장`),l.ko),ans),
-    $('div',{className:'row'},...sp,lp),$('div',{className:'row'},rc,my,ab),$('div',{className:'row g'},...gs),$('div',{className:'row'},nx));tab('mis');
+    $('div',{className:'spd'},$('div',{className:'seg',role:'group','aria-label':'속도'},...sp),lp),$('div',{className:'row'},rc,my,ab),$('div',{className:'row g'},...gs),$('div',{className:'row'},nx));tab('mis');
   draw();if(auto)startRec(on);
 }
 /* ---------- Let's have a talk: 대화 주제마다 내 이야기로 답하는 질문(새로 쓴 문장) ---------- */
