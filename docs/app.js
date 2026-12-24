@@ -544,16 +544,18 @@ function talk(d,i=0,from=home){
     TK[id]={...TK[id],text:box.value.trim(),memo:memo.value.trim(),raw:kept?((TK[id]?.raw||'')+'\n'+heard).trim():heard};talkSave(id);rawShow()};
   const rawShow=()=>{const r=TK[id]?.raw;first.hidden=!r;if(r)first.replaceChildren($('summary',{},'처음 말한 그대로 보기'),$('p',{lang:'fr'},r))};
   // 녹음은 질문마다 둘을 남긴다: a 처음 녹음(받아쓰기도 함), b 첨삭 후 녹음. 이 기기에만 저장하고, 다시 녹음하면 그 칸만 바뀐다
-  const snd={},slot={};let who='a',seq=0;
+  const snd={},slot={},note={a:$('p',{className:'warn',role:'status'}),b:$('p',{className:'warn',role:'status'})};let who='a',seq=0,sure='',timer=0;
+  // 앞에 녹음한 것이 있으면 지워진다고 알려 주고, 한 번 더 눌러야 새로 녹음한다
+  const ask2=k=>{clearTimeout(timer);sure=k;if(k)timer=setTimeout(()=>{ask2('');paint()},6e3);for(const x in note)note[x].textContent=x===k?'앞에 녹음한 것이 지워져요. 한 번 더 누르면 새로 녹음해요.':''};
   const keepSnd=(k,b)=>{if(snd[k])URL.revokeObjectURL(snd[k]);snd[k]=URL.createObjectURL(b)};
   const cmp=B('비교해서 듣기',()=>{if(seq)return seq=0,hush(),paint();seq=1;play(snd.a,{then:()=>{seq=2;paint();play(snd.b,{then:()=>{seq=0;paint()}})}});paint()},{id:'cmp'});
-  for(const[k,rec,my]of[['a','rec','my'],['b','rec2','my2']])slot[k]=[B('',()=>{if(mode==='live')return stopRec();seq=0;who=k;if(k==='a'&&both)begin();startRec(on)},{id:rec}),B(k==='a'?'처음 녹음 듣기':'첨삭 후 녹음 듣기',()=>{seq=0;play(snd[k]);paint()},{id:my})];
+  for(const[k,rec,my]of[['a','rec','my'],['b','rec2','my2']])slot[k]=[B('',()=>{if(mode==='live')return stopRec();if(snd[k]&&sure!==k){ask2(k);return paint()}ask2('');seq=0;who=k;if(k==='a'&&both)begin();startRec(on)},{id:rec}),B('듣기',()=>{seq=0;ask2('');play(snd[k]);paint()},{id:my})];
   const paint=()=>{const busy=mode==='live'||mode==='wait';
-    for(const k in slot){const[rc,my]=slot[k],me=who===k;rc.textContent=me&&mode==='wait'?'마이크 준비 중…':me&&mode==='live'?'녹음 멈추기':snd[k]?'다시 녹음':k==='a'?'녹음 시작':'첨삭 후 녹음';rc.disabled=mode==='wait'||busy&&!me;rc.className=me&&mode==='live'?'rec':'';my.disabled=!snd[k]||busy}
-    cmp.disabled=!snd.a||!snd.b||busy;cmp.textContent=seq?(seq===1?'처음 녹음':'첨삭 후 녹음')+' (멈추기)':'비교해서 듣기';cmp.className=seq?'main':''};
+    for(const k in slot){const[rc,my]=slot[k],me=who===k;rc.textContent=me&&mode==='wait'?'준비 중…':me&&mode==='live'?'멈추기':sure===k?'지우고 녹음':'녹음';rc.disabled=mode==='wait'||busy&&!me;rc.className=me&&mode==='live'?'rec':'';my.disabled=!snd[k]||busy}
+    cmp.disabled=!snd.a||!snd.b||busy;cmp.textContent=seq?(seq===1?'1번 녹음':'4번 녹음')+' (멈추기)':'비교해서 듣기';cmp.className=seq?'main':''};
   const on=m=>{mode=m;if(m==='done'||m==='off')quit();if(m==='done'){const k=id+':'+who,b=take1;keepSnd(who,b);b.arrayBuffer().then(a=>idb('readwrite',s=>s.put({a,type:b.type},'rec:'+k))).catch(()=>msg('녹음을 이 기기에 저장하지 못했어요. 지금은 들을 수 있어요.'))}paint()};on('idle');
   for(const k in slot)idb('readonly',s=>s.get('rec:'+id+':'+k)).then(x=>{if(x&&!snd[k]&&here==='talk:'+id){keepSnd(k,new Blob([x.a],{type:x.type}));paint()}}).catch(()=>{});
-  offs.push(()=>Object.values(snd).forEach(u=>URL.revokeObjectURL(u)));
+  offs.push(()=>clearTimeout(timer),()=>Object.values(snd).forEach(u=>URL.revokeObjectURL(u)));
   const dc=dict&&!both?B('말로 받아쓰기',()=>{if(dict.active())return quit();dropRec();on('idle');begin()},{id:'dict'}):null;
   if(dict)offs.push(dict.onFinal(({text})=>{if(base===null)return;heard=(heard+' '+text).replace(/\s+/g,' ').trim();live.textContent='';write()}),dict.onPartial?.(({text})=>{if(base!==null)live.textContent=text})||(()=>{}),
     dict.onState(({state})=>{if(dc){dc.textContent=state==='idle'?'말로 받아쓰기':state==='listening'?'듣는 중 (멈추기)':'잠시만요…';dc.className=state==='listening'?'rec':''}if(state==='idle')heardAll()}));
@@ -567,7 +569,7 @@ function talk(d,i=0,from=home){
   const out=$('div',{id:'fixed'});
   function result(){const r=TK[id];if(!r?.fixed?.length)return out.replaceChildren();
     const rows=r.fixed.map(x=>{const b=B('',()=>{fr.hidden=false;say(x.fr)}),fr=$('b',{lang:'fr'},x.fr);fr.hidden=hide;b.append($('span',{},x.ko),fr);return $('li',{},b)});
-    out.replaceChildren($('h2',{},'4. 달달 외우고 다시 녹음하기'),$('p',{className:'sub'},'한국어를 보고 말한 뒤 눌러서 확인하세요. 소리는 기기에 든 기계 발음이에요. 입에 붙으면 첨삭 후 녹음을 하고, 처음 녹음과 비교해 보세요.'),$('ul',{className:'lines'},...rows),B(hide?'프랑스어 모두 보기':'프랑스어 가리기',()=>{hide=!hide;result()},{id:'hide'}),$('div',{className:'row two'},...slot.b),$('div',{className:'row'},cmp),
+    out.replaceChildren($('h2',{},'4. 달달 외우고 다시 녹음하기'),$('p',{className:'sub'},'한국어를 보고 말한 뒤 눌러서 확인하세요. 소리는 기기에 든 기계 발음이에요. 입에 붙으면 녹음해서 1번 녹음과 비교해 보세요.'),$('ul',{className:'lines'},...rows),B(hide?'프랑스어 모두 보기':'프랑스어 가리기',()=>{hide=!hide;result()},{id:'hide'}),$('div',{className:'row two'},...slot.b),note.b,$('div',{className:'row'},cmp),
       ...(r.notes?.length?[$('h2',{className:'wk'},'고친 이유'),$('ul',{className:'why'},...r.notes.map(n=>$('li',{},n.a?$('s',{},n.a):null,n.a?' ':null,$('b',{lang:'fr'},n.b),$('small',{},n.why))))]:[]))}
   show(B('돌아가기',leave(from),{id:'home'}),$('p',{className:'sub'},'Let\'s have a talk · 안 해도 진도는 넘어가요'),
     $('div',{className:'row'},...list.map((_,n)=>{const b=B('질문 '+(n+1)+(TK[tKey(d,n)]?.fixed?.length?' ✓':''),leave(()=>talk(d,n,from)));if(n===i)b.classList.add('on');return b})),
@@ -575,7 +577,7 @@ function talk(d,i=0,from=home){
     $('details',{className:'lim',open:!me.text},$('summary',{},'이렇게 시작해 보세요 (누르면 아래 글에 들어가요)'),$('div',{className:'put'},...starts.map(s=>{const[f,k]=s.split('|'),b=B('',()=>put(f));b.append($('b',{lang:'fr'},f),$('small',{},k));return b}))),
     $('details',{className:'lim'},$('summary',{},'참고 단어'),$('div',{className:'put two'},...WORDS[d.id].map(([f,k])=>{const b=B('',()=>put(f));b.append($('b',{lang:'fr'},f),$('small',{},k));return b}))),
     $('h2',{},'메모'),memo,
-    $('h2',{},'1. 말하고 녹음하기'),$('p',{className:'sub'},'틀려도 괜찮아요. 한 문장이면 충분해요.'+(both?' 말한 것이 아래에 글로 나와요.':'')),$('div',{className:'row one'},...slot.a),live,
+    $('h2',{},'1. 말하고 녹음하기'),$('p',{className:'sub'},'틀려도 괜찮아요. 한 문장이면 충분해요.'+(both?' 말한 것이 아래에 글로 나와요.':'')),$('div',{className:'row one'},...slot.a),note.a,live,
     $('h2',{className:'wk'},'2. 글 보고 스스로 고치기'),$('p',{className:'sub'},dict?'틀린 곳을 찾아 직접 고쳐 보세요. 받아쓰기가 잘못 들은 곳도 있을 수 있어요.':'키보드의 마이크 버튼을 누르고 말해도 글로 써져요. 키보드를 프랑스어로 바꾸면 더 정확해요.'),dc?$('div',{className:'row'},dc):null,box,first,
     $('h2',{className:'wk'},'3. Claude 첨삭 받기'),
     ...byHand(),out);tab('lht');halt=leave(()=>{});
