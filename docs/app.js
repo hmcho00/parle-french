@@ -291,15 +291,28 @@ function calendar(){
   draw();
   popup('month','인증 현황',body,$('p',{className:'key'},$('span',{},'○ 진도'),$('span',{},'● 복습'),$('span',{className:'x'},'× 미완료')));
 }
-// 계획표: 주마다 어느 날 어떤 대화를 배우는지 보여 준다
+// 계획표: 한 달 달력에 대화마다 배우는 날을 화살표로 그린다. 주를 누르면 그 주의 대화 제목이 아래에 나온다
 function planTable(){
-  const at=schedule(),now=monday(nextStudy(today())),ws={};pack.dialogues.forEach(d=>(ws[Math.max(monday(at.get(d)),monday(START))]??=[]).push(d));
-  const ms=Object.keys(ws).map(Number).sort((a,b)=>a-b),want=plan.at(-1)[1];
-  const box=popup('table','계획표',$('p',{className:'sub'},`${dateName(ms[0])} ~ ${dateName(ms.at(-1)+4)}`),$('p',{className:'sub'},`일주일에 대화 ${want}개 · 배운 대화 ${pack.dialogues.filter(d=>S[d.id]&&!undone(d)).length} / ${pack.dialogues.length}`),
-    ...ms.map(m=>$('section',{className:'pw'+(m===now?' now':'')},$('h3',{},span(m),m===now?$('span',{},m>today()?'다음 주':'이번 주'):null),
-      ...ws[m].map(d=>{const ok=S[d.id]&&!undone(d);return $('p',{className:ok?'ok':''},$('b',{},ok?'✓':'월화수목금토일'[wday(at.get(d))]),$('span',{},`${d.n+1}. ${d.t}`))}))),
-    $('p',{className:'sub'},'하루 빠지거나 속도를 바꾸면 날짜가 저절로 바뀌어요.'));
-  box.querySelector('.now')?.scrollIntoView({block:'center'});
+  const T=today(),at=schedule(),ok=d=>S[d.id]&&!undone(d),ws={};
+  for(const d of pack.dialogues){const t=Math.max(at.get(d),START);at.set(d,t);(ws[monday(t)]??=[]).push(d)}
+  const ms=Object.keys(ws).map(Number).sort((a,b)=>a-b),sun=t=>t-(wday(t)+1)%7,here=sun(T)+1;
+  const M=t=>{const d=new Date(t*DAY);return Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1)/DAY},add=(m,n)=>{const d=new Date(m*DAY);return Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+n,1)/DAY};
+  let sel=Math.max(here,monday(START)),mon=M(Math.max(T,sel)<=T+6&&sel>here?sel:T);
+  // 화살표: 배우는 날부터 다음 대화 전날까지, 마지막 대화는 목요일까지. 금요일은 한 주 복습
+  const bars=m=>{const w=(ws[m]||[]).toSorted((a,b)=>at.get(a)-at.get(b)),out=w.map((d,i)=>{const a=wday(at.get(d)),z=i+1<w.length?wday(at.get(w[i+1])):Math.max(4,a+1);return{d,a,z}});return{out,rev:w.length&&out.at(-1).z===4||!w.length&&m>ms[0]&&(m<=here||m>ms.at(-1))}};
+  const body=$('div'),days=(a,z)=>[...'월화수목금'].slice(a,z).join('·');
+  const draw=()=>{const end=add(mon,1),rows=[];
+    for(let s=sun(mon);s<end;s+=7){const m=s+1,{out,rev}=bars(m),b=B('',()=>{sel=m;draw();body.querySelector('.pr.sel')?.focus()},{className:'pr'+(m===sel?' sel':''),'aria-pressed':String(m===sel),'aria-label':`${dateName(m)} 주. `+(out.map(x=>`${days(x.a,x.z)} 대화 ${x.d.n+1}${ok(x.d)?' 끝냄':''}`).join(', ')||(rev?'복습':'일정 없음'))});
+      for(let i=0;i<7;i++){const t=s+i;b.append($('span',{className:'pd'+(t<mon||t>=end?' o':'')+(t===T?' t':'')},String(+ymd(t).slice(8))))}
+      for(const{d,a,z}of out){const e=$('span',{className:'pa'+(ok(d)?' ok':d.n%2?' b':'')},(ok(d)?'✓ ':'')+(z-a>1?'대화 ':'')+(d.n+1));e.style.gridColumn=`${a+2}/${z+2}`;b.append(e)}
+      if(rev){const e=$('span',{className:'pa r'},'복습');e.style.gridColumn=out.length?'6':'2/7';b.append(e)}
+      rows.push(b)}
+    const go=(t,n)=>B(t,()=>{mon=add(mon,n);draw();body.querySelector(n<0?'button':'.mon button:last-child').focus()},{'aria-label':n<0?'지난달':'다음 달'}),{out,rev}=bars(sel);
+    body.replaceChildren($('div',{className:'mon'},go('‹',-1),$('b',{},`${ymd(mon).slice(0,4)}년 ${+ymd(mon).slice(5,7)}월`),go('›',1)),$('div',{className:'cal'},...[...'일월화수목금토'].map(w=>$('small',{},w))),...rows,
+      $('p',{className:'key'},$('span',{},$('i',{className:'pa'}),'새 대화'),$('span',{},$('i',{className:'pa r'}),'복습'),$('span',{},$('i',{className:'pa ok'}),'끝낸 대화')),
+      $('div',{className:'pw'},$('h3',{},`${md(sel-1)} ~ ${md(sel+5)}`,$('span',{},sel===here?'이번 주':sel===here+7?'다음 주':'')),$('p',{},$('b',{},'일'),$('span',{},'한 주 계획, 워밍업')),...out.map(({d,a,z})=>$('p',{},$('b',{},days(a,z)),$('span',{},`${ok(d)?'✓ ':''}${d.n+1}. ${d.t}`))),rev?$('p',{},$('b',{},out.length?'금':'평일'),$('span',{},out.length?'한 주 동안 배운 대화 복습':'지난 대화 복습')):out.length?null:$('p',{},$('b'),$('span',{},'일정이 없어요')),$('p',{},$('b',{},'토'),$('span',{},'휴식'))))};
+  draw();
+  popup('table','계획표',$('p',{className:'sub'},`${md(ms[0])} ~ ${md(ms.at(-1)+4)} · 일주일에 ${plan.at(-1)[1]}개 · 배운 대화 ${pack.dialogues.filter(ok).length} / ${pack.dialogues.length}`),body,$('p',{className:'sub'},'하루 빠지거나 속도를 바꾸면 날짜가 저절로 바뀌어요.'));
 }
 function chart(){
   const T=today(),ds=Array.from({length:7},(_,i)=>T-6+i),n=ds.map(said),top=Math.max(1,...n);
