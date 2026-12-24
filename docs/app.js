@@ -297,19 +297,19 @@ function planTable(){
   for(const d of pack.dialogues){const t=Math.max(at.get(d),START);at.set(d,t);(ws[monday(t)]??=[]).push(d)}
   const ms=Object.keys(ws).map(Number).sort((a,b)=>a-b),sun=t=>t-(wday(t)+1)%7,here=sun(T)+1;
   const M=t=>{const d=new Date(t*DAY);return Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1)/DAY},add=(m,n)=>{const d=new Date(m*DAY);return Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+n,1)/DAY};
-  let sel=Math.max(here,monday(START)),mon=M(Math.max(T,sel)<=T+6&&sel>here?sel:T);
+  const cur=Math.max(here,monday(START));let sel=cur,mon=M(Math.max(T,sel)<=T+6&&sel>here?sel:T);
   // 화살표: 배우는 날부터 다음 대화 전날까지, 마지막 대화는 목요일까지. 금요일은 한 주 복습
   const bars=m=>{const w=(ws[m]||[]).toSorted((a,b)=>at.get(a)-at.get(b)),out=w.map((d,i)=>{const a=wday(at.get(d)),z=i+1<w.length?wday(at.get(w[i+1])):Math.max(4,a+1);return{d,a,z}});return{out,rev:w.length&&out.at(-1).z===4||!w.length&&m>ms[0]&&(m<=here||m>ms.at(-1))}};
   const body=$('div'),days=(a,z)=>[...'월화수목금'].slice(a,z).join('·');
   const draw=()=>{const end=add(mon,1),rows=[];
     for(let s=sun(mon);s<end;s+=7){const m=s+1,{out,rev}=bars(m),b=B('',()=>{sel=m;draw();body.querySelector('.pr.sel')?.focus()},{className:'pr'+(m===sel?' sel':''),'aria-pressed':String(m===sel),'aria-label':`${dateName(m)} 주. `+(out.map(x=>`${days(x.a,x.z)} 대화 ${x.d.n+1}${ok(x.d)?' 끝냄':''}`).join(', ')||(rev?'복습':'일정 없음'))});
       for(let i=0;i<7;i++){const t=s+i;b.append($('span',{className:'pd'+(t<mon||t>=end?' o':'')+(t===T?' t':'')},String(+ymd(t).slice(8))))}
-      for(const{d,a,z}of out){const e=$('span',{className:'pa'+(ok(d)?' ok':'')},(ok(d)?'✓ ':'')+(z-a>1?'대화 ':'')+(d.n+1));e.style.gridColumn=`${a+2}/${z+2}`;b.append(e)}
+      for(const{d,a,z}of out){const e=$('span',{className:'pa'+(ok(d)?' ok':m>cur?' f':d.n%2?' b':'')},(ok(d)?'✓ ':'')+(z-a>1?'대화 ':'')+(d.n+1));e.style.gridColumn=`${a+2}/${z+2}`;b.append(e)}
       if(rev){const e=$('span',{className:'pa r'},'복습');e.style.gridColumn=out.length?'6':'2/7';b.append(e)}
       rows.push(b)}
     const go=(t,n)=>B(t,()=>{mon=add(mon,n);draw();body.querySelector(n<0?'button':'.mon button:last-child').focus()},{'aria-label':n<0?'지난달':'다음 달'}),{out,rev}=bars(sel);
     body.replaceChildren($('div',{className:'mon'},go('‹',-1),$('b',{},`${ymd(mon).slice(0,4)}년 ${+ymd(mon).slice(5,7)}월`),go('›',1)),$('div',{className:'cal'},...[...'일월화수목금토'].map(w=>$('small',{},w))),...rows,
-      $('p',{className:'key'},$('span',{},$('i',{className:'pa'}),'새 대화'),$('span',{},$('i',{className:'pa r'}),'복습'),$('span',{},$('i',{className:'pa ok'}),'끝낸 대화')),
+      $('p',{className:'key'},$('span',{},$('i',{className:'pa'}),'이번 주'),$('span',{},$('i',{className:'pa f'}),'앞으로'),$('span',{},$('i',{className:'pa r'}),'복습'),$('span',{},$('i',{className:'pa ok'}),'끝낸 대화')),
       $('div',{className:'pw'},$('h3',{},`${md(sel-1)} ~ ${md(sel+5)}`,$('span',{},sel===here?'이번 주':sel===here+7?'다음 주':'')),$('p',{},$('b',{},'일'),$('span',{},'한 주 계획, 워밍업')),...out.map(({d,a,z})=>$('p',{},$('b',{},days(a,z)),$('span',{},`${ok(d)?'✓ ':''}${d.n+1}. ${d.t}`))),rev?$('p',{},$('b',{},out.length?'금':'평일'),$('span',{},out.length?'한 주 동안 배운 대화 복습':'지난 대화 복습')):out.length?null:$('p',{},$('b'),$('span',{},'일정이 없어요')),$('p',{},$('b',{},'토'),$('span',{},'휴식'))))};
   draw();
   popup('table','계획표',$('p',{className:'sub'},`${md(ms[0])} ~ ${md(ms.at(-1)+4)} · 일주일에 ${plan.at(-1)[1]}개 · 배운 대화 ${pack.dialogues.filter(ok).length} / ${pack.dialogues.length}`),body,$('p',{className:'sub'},'하루 빠지거나 속도를 바꾸면 날짜가 저절로 바뀌어요.'));
