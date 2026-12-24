@@ -569,10 +569,11 @@ function talk(d,i=0,from=home){
   const out=$('div',{id:'fixed'});
   function result(){const r=TK[id];if(!r?.fixed?.length)return out.replaceChildren();
     const text=$('div',{id:'again'}),seg=$('div',{className:'seg mode',role:'group','aria-label':'무엇을 보고 말할지'}),keys=r.fixed.some(x=>x.key);
-    // 프랑스어는 문장을 누르면 그 문장만 들린다. 예전에 받은 첨삭에는 키워드가 없다
-    const look=()=>{text.className='mine '+see;text.replaceChildren(...see==='key'&&!keys?[$('p',{},'첨삭을 다시 받으면 키워드가 나와요.')]:r.fixed.filter(x=>x[see]).map(x=>see==='fr'?$('p',{lang:'fr'},B(x.fr,()=>say(x.fr))):$('p',{},x[see])));for(const b of seg.children)b.setAttribute('aria-pressed',b.dataset.v===see)};
-    for(const[v,t]of[['ko','한국어 전체'],['key','키워드만'],['fr','답 보기']]){const b=B(t,()=>{see=v;look()});b.dataset.v=v;seg.append(b)}look();
-    out.replaceChildren($('h2',{},'4. 다시 말해 보기'),$('p',{className:'sub'},'한국어 전체나 키워드만 보고, 생각하면서 프랑스어로 다시 녹음해요. 똑같지 않아도 돼요. 말한 뒤에 답을 보고 확인하세요.'),seg,text,B('🔊 답 듣기 (기계 발음)',()=>say(r.fixed.map(x=>x.fr).join(' ')),{id:'hear'}),$('div',{className:'row two'},...slot.b),note.b,$('div',{className:'row'},cmp),
+    // 한국어 줄을 누르면 그 줄의 답만 나오고 들린다. 예전에 받은 첨삭에는 키워드가 없다
+    const line=x=>{const fr=$('b',{lang:'fr'},x.fr),b=B('',()=>{fr.hidden=!fr.hidden;b.setAttribute('aria-expanded',!fr.hidden);if(!fr.hidden)say(x.fr)});fr.hidden=true;b.setAttribute('aria-expanded',false);b.append($('span',{},x[see]),fr);return $('p',{},b)};
+    const look=()=>{text.className='mine '+see;text.replaceChildren(...see==='key'&&!keys?[$('p',{},'첨삭을 다시 받으면 키워드가 나와요.')]:r.fixed.filter(x=>x[see]).map(x=>see==='fr'?$('p',{lang:'fr'},B(x.fr,()=>say(x.fr))):line(x)));for(const b of seg.children)b.setAttribute('aria-pressed',b.dataset.v===see)};
+    for(const[v,t]of[['ko','한국어 전체'],['key','키워드만'],['fr','답 모두 보기']]){const b=B(t,()=>{see=v;look()});b.dataset.v=v;seg.append(b)}look();
+    out.replaceChildren($('h2',{},'4. 다시 말해 보기'),$('p',{className:'sub'},'한국어 전체나 키워드만 보고, 생각하면서 프랑스어로 다시 녹음해요. 막히면 그 줄만 눌러 답을 보세요. 똑같지 않아도 돼요.'),seg,text,B('🔊 답 듣기 (기계 발음)',()=>say(r.fixed.map(x=>x.fr).join(' ')),{id:'hear'}),$('div',{className:'row two'},...slot.b),note.b,$('div',{className:'row'},cmp),
       ...(r.notes?.length?[$('h2',{className:'wk'},'고친 이유'),$('ul',{className:'why'},...r.notes.map(n=>$('li',{},n.a?$('s',{},n.a):null,n.a?' ':null,$('b',{lang:'fr'},n.b),$('small',{},n.why))))]:[]))}
   show(B('돌아가기',leave(from),{id:'home'}),$('p',{className:'sub'},'Let\'s have a talk · 안 해도 진도는 넘어가요'),
     $('div',{className:'row'},...list.map((_,n)=>{const b=B('질문 '+(n+1)+(TK[tKey(d,n)]?.fixed?.length?' ✓':''),leave(()=>talk(d,n,from)));if(n===i)b.classList.add('on');return b})),
