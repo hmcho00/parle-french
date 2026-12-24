@@ -575,7 +575,7 @@ function talk(d,i=0,from=home){
     $('details',{className:'lim',open:!me.text},$('summary',{},'이렇게 시작해 보세요 (누르면 아래 글에 들어가요)'),$('div',{className:'put'},...starts.map(s=>{const[f,k]=s.split('|'),b=B('',()=>put(f));b.append($('b',{lang:'fr'},f),$('small',{},k));return b}))),
     $('details',{className:'lim'},$('summary',{},'참고 단어'),$('div',{className:'put two'},...WORDS[d.id].map(([f,k])=>{const b=B('',()=>put(f));b.append($('b',{lang:'fr'},f),$('small',{},k));return b}))),
     $('h2',{},'메모'),memo,
-    $('h2',{},'1. 말하고 녹음하기'),$('p',{className:'sub'},'틀려도 괜찮아요. 한 문장이면 충분해요.'+(both?' 말한 것이 아래에 글로 나와요.':'')),$('div',{className:'row'},...slot.a),live,
+    $('h2',{},'1. 말하고 녹음하기'),$('p',{className:'sub'},'틀려도 괜찮아요. 한 문장이면 충분해요.'+(both?' 말한 것이 아래에 글로 나와요.':'')),$('div',{className:'row one'},...slot.a),live,
     $('h2',{className:'wk'},'2. 글 보고 스스로 고치기'),$('p',{className:'sub'},dict?'틀린 곳을 찾아 직접 고쳐 보세요. 받아쓰기가 잘못 들은 곳도 있을 수 있어요.':'키보드의 마이크 버튼을 누르고 말해도 글로 써져요. 키보드를 프랑스어로 바꾸면 더 정확해요.'),dc?$('div',{className:'row'},dc):null,box,first,
     $('h2',{className:'wk'},'3. Claude 첨삭 받기'),
     ...byHand(),out);tab('lht');halt=leave(()=>{});
