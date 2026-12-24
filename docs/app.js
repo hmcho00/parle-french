@@ -304,7 +304,7 @@ function planTable(){
   const draw=()=>{const end=add(mon,1),rows=[];
     for(let s=sun(mon);s<end;s+=7){const m=s+1,{out,rev}=bars(m),b=B('',()=>{sel=m;draw();body.querySelector('.pr.sel')?.focus()},{className:'pr'+(m===sel?' sel':''),'aria-pressed':String(m===sel),'aria-label':`${dateName(m)} 주. `+(out.map(x=>`${days(x.a,x.z)} 대화 ${x.d.n+1}${ok(x.d)?' 끝냄':''}`).join(', ')||(rev?'복습':'일정 없음'))});
       for(let i=0;i<7;i++){const t=s+i;b.append($('span',{className:'pd'+(t<mon||t>=end?' o':'')+(t===T?' t':'')},String(+ymd(t).slice(8))))}
-      for(const{d,a,z}of out){const e=$('span',{className:'pa'+(ok(d)?' ok':d.n%2?' b':'')},(ok(d)?'✓ ':'')+(z-a>1?'대화 ':'')+(d.n+1));e.style.gridColumn=`${a+2}/${z+2}`;b.append(e)}
+      for(const{d,a,z}of out){const e=$('span',{className:'pa'+(ok(d)?' ok':'')},(ok(d)?'✓ ':'')+(z-a>1?'대화 ':'')+(d.n+1));e.style.gridColumn=`${a+2}/${z+2}`;b.append(e)}
       if(rev){const e=$('span',{className:'pa r'},'복습');e.style.gridColumn=out.length?'6':'2/7';b.append(e)}
       rows.push(b)}
     const go=(t,n)=>B(t,()=>{mon=add(mon,n);draw();body.querySelector(n<0?'button':'.mon button:last-child').focus()},{'aria-label':n<0?'지난달':'다음 달'}),{out,rev}=bars(sel);
