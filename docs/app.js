@@ -569,7 +569,7 @@ function talk(d,i=0,from=home){
   const out=$('div',{id:'fixed'});
   function result(){const r=TK[id];if(!r?.fixed?.length)return out.replaceChildren();
     const rows=r.fixed.map(x=>{const b=B('',()=>{fr.hidden=false;say(x.fr)}),fr=$('b',{lang:'fr'},x.fr);fr.hidden=hide;b.append($('span',{},x.ko),fr);return $('li',{},b)});
-    out.replaceChildren($('h2',{},'4. 달달 외우고 다시 녹음하기'),$('p',{className:'sub'},'한국어를 보고 말한 뒤 눌러서 확인하세요. 소리는 기기에 든 기계 발음이에요. 입에 붙으면 녹음해서 1번 녹음과 비교해 보세요.'),$('ul',{className:'lines'},...rows),B(hide?'프랑스어 모두 보기':'프랑스어 가리기',()=>{hide=!hide;result()},{id:'hide'}),$('div',{className:'row two'},...slot.b),note.b,$('div',{className:'row'},cmp),
+    out.replaceChildren($('h2',{},'4. 달달 외우고 다시 녹음하기'),$('ol',{className:'how'},...['고친 내 문장의 뜻이 한 칸에 하나씩 나와요. 보고 프랑스어로 말해요.','칸을 누르면 프랑스어 답이 나와요. (기계 발음)','다 외우면 녹음해서 1번과 비교해요.'].map(t=>$('li',{},t))),$('ul',{className:'lines'},...rows),B(hide?'프랑스어 모두 보기':'프랑스어 가리기',()=>{hide=!hide;result()},{id:'hide'}),$('div',{className:'row two'},...slot.b),note.b,$('div',{className:'row'},cmp),
       ...(r.notes?.length?[$('h2',{className:'wk'},'고친 이유'),$('ul',{className:'why'},...r.notes.map(n=>$('li',{},n.a?$('s',{},n.a):null,n.a?' ':null,$('b',{lang:'fr'},n.b),$('small',{},n.why))))]:[]))}
   show(B('돌아가기',leave(from),{id:'home'}),$('p',{className:'sub'},'Let\'s have a talk · 안 해도 진도는 넘어가요'),
     $('div',{className:'row'},...list.map((_,n)=>{const b=B('질문 '+(n+1)+(TK[tKey(d,n)]?.fixed?.length?' ✓':''),leave(()=>talk(d,n,from)));if(n===i)b.classList.add('on');return b})),
@@ -577,7 +577,7 @@ function talk(d,i=0,from=home){
     $('details',{className:'lim',open:!me.text},$('summary',{},'이렇게 시작해 보세요 (누르면 아래 글에 들어가요)'),$('div',{className:'put'},...starts.map(s=>{const[f,k]=s.split('|'),b=B('',()=>put(f));b.append($('b',{lang:'fr'},f),$('small',{},k));return b}))),
     $('details',{className:'lim'},$('summary',{},'참고 단어'),$('div',{className:'put two'},...WORDS[d.id].map(([f,k])=>{const b=B('',()=>put(f));b.append($('b',{lang:'fr'},f),$('small',{},k));return b}))),
     $('h2',{},'메모'),memo,
-    $('h2',{},'1. 말하고 녹음하기'),$('p',{className:'sub'},'틀려도 괜찮아요. 한 문장이면 충분해요.'+(both?' 말한 것이 아래에 글로 나와요.':'')),$('div',{className:'row one'},...slot.a),note.a,live,
+    $('h2',{},'1. 말하고 녹음하기'),$('p',{className:'sub'},'틀려도 괜찮아요. 한 문장도, 세 문장도 좋아요.'+(both?' 말한 것이 아래에 글로 나와요.':'')),$('div',{className:'row one'},...slot.a),note.a,live,
     $('h2',{className:'wk'},'2. 글 보고 스스로 고치기'),$('p',{className:'sub'},dict?'틀린 곳을 찾아 직접 고쳐 보세요. 받아쓰기가 잘못 들은 곳도 있을 수 있어요.':'키보드의 마이크 버튼을 누르고 말해도 글로 써져요. 키보드를 프랑스어로 바꾸면 더 정확해요.'),dc?$('div',{className:'row'},dc):null,box,first,
     $('h2',{className:'wk'},'3. Claude 첨삭 받기'),
     ...byHand(),out);tab('lht');halt=leave(()=>{});
