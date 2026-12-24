@@ -180,6 +180,7 @@ function queue(){
 }
 
 /* ---------- 소리와 녹음. 녹음은 저장하거나 보내지 않는다 ---------- */
+const SPEEDS=[.5,.7,1,1.25,1.5],xs=v=>'x'+(v===1.25?v:v.toFixed(1));
 const au=new Audio();let speed=1,shadow=false,times=1,loop=false,mine=null,rec=null,auto=false,turn=0,after=null;
 au.onended=()=>{const f=after;after=null;f?.()};
 const url=l=>l.u??=URL.createObjectURL(new Blob([Uint8Array.from(atob(l.a),c=>c.charCodeAt(0))],{type:'audio/mpeg'}));
@@ -381,7 +382,7 @@ function lesson(d,look){
   const redo=f=>v=>{f(v);pl.dataset.on?go():paint(-1)};
   const small=(name,...bs)=>$('div',{className:'opts',role:'group','aria-label':name},$('span',{},name),$('div',{className:'seg'},...bs));
   const player=$('div',{className:'player'},$('div',{className:'mode',role:'group','aria-label':'방식'},...pick([[false,'리스닝','이어서 듣기'],[true,'섀도잉','듣고 따라 말하기']],shadow,redo(v=>shadow=v))),
-    small('반복',...pick([1,2,3,4,5].map(v=>[v,v+'회']),times,redo(v=>times=v))),small('속도',...pick([.5,.7,1].map(v=>[v,'x'+v.toFixed(1)]),speed,redo(v=>speed=v))),pl);
+    small('반복',...pick([1,2,3,4,5].map(v=>[v,v+'회']),times,redo(v=>times=v))),small('속도',...pick(SPEEDS.map(v=>[v,xs(v)]),speed,redo(v=>speed=v))),pl);
   // 글 보기: 오늘의 새 대화는 한글만 보여 주고 답 보기를 켜면 프랑스어도 나온다. 다른 곳에서는 셋 중에 고른다
   const list=$('ul',{className:'lines'},...d.lines.map(l=>$('li',{},B('',()=>{stop();play(url(l),{rate:speed})},{})))),see=v=>list.className='lines v-'+v;
   const ans=look?null:B('',()=>{const on=ans.getAttribute('aria-checked')!=='true';ans.setAttribute('aria-checked',String(on));see(on?'all':'ko')},{id:'peek',role:'switch','aria-checked':'false'});ans?.append($('span',{},'답 보기 (프랑스어)'),$('i'));
@@ -400,7 +401,7 @@ function card({l,c}){
   const count=$('div',{className:'count'},...[['새 문장',q.nw.length],['배우는 중',q.lr.length],['복습',q.rv.length]].map(([a,b])=>$('span',{},a+' ',$('b',{},String(b)))),B('그만하기',home));
   const ans=B('답 보기 (프랑스어)',()=>{if(!open){open=true;stopRec()}orig();draw()},{className:'ans',id:'ans'});
   const orig=()=>{alt=false;play(url(l),{rate:speed,rep:loop})};
-  const sp=[.5,.7,1].map(v=>B('x'+v.toFixed(1),()=>{speed=v;if(open)orig();draw()}));
+  const sp=SPEEDS.map(v=>B(xs(v),()=>{speed=v;if(open)orig();draw()}));
   const lp=B('무한 반복',()=>{loop=!loop;alt=false;loop?orig():hush();draw()});
   const rc=B('',()=>mode==='live'?stopRec():(alt=false,startRec(on)),{id:'rec'});
   const hear=()=>{loop=alt=false;play(mine);draw()};let want=false;
@@ -414,7 +415,7 @@ function card({l,c}){
   const on=m=>{mode=m;draw();if(m==='done'&&want){want=false;hear()}};
   function draw(){
     ans.replaceChildren(...(open?[$('b',{lang:'fr'},l.fr),'누르면 다시 들려요']:['답 보기 (프랑스어)']));
-    sp.forEach((b,i)=>b.classList.toggle('on',[.5,.7,1][i]===speed));
+    sp.forEach((b,i)=>b.setAttribute('aria-pressed',String(SPEEDS[i]===speed)));
     lp.disabled=!open;lp.classList.toggle('on',loop);
     rc.textContent={idle:'녹음 시작',wait:'마이크 준비 중…',live:'녹음 멈추기',done:'다시 녹음',off:'녹음 시작'}[mode];rc.disabled=mode==='wait';rc.className=mode==='live'?'rec':'';
     my.disabled=mode!=='live'&&!mine||mode==='wait';my.textContent=mode==='live'?'멈추고 듣기':'내 녹음 듣기';ab.className=alt?'main':'';ab.textContent=alt?'듣는 중 (멈추기)':'번갈아 듣기';ab.disabled=!mine||!open||mode==='live';
@@ -422,7 +423,7 @@ function card({l,c}){
     nx.disabled=pick===null;
   }
   show(count,$('div',{className:'box'},$('div',{className:'ko'},$('small',{},prev?`${l.d.t} · 앞 문장: ${prev.ko}`:`${l.d.t} · 첫 문장`),l.ko),ans),
-    $('div',{className:'row'},...sp,lp),$('div',{className:'row'},rc,my,ab),$('div',{className:'row g'},...gs),$('div',{className:'row'},nx));tab('mis');
+    $('div',{className:'spd'},$('div',{className:'seg',role:'group','aria-label':'속도'},...sp),lp),$('div',{className:'row'},rc,my,ab),$('div',{className:'row g'},...gs),$('div',{className:'row'},nx));tab('mis');
   draw();if(auto)startRec(on);
 }
 /* ---------- Let's have a talk: 대화 주제마다 내 이야기로 답하는 질문(새로 쓴 문장) ---------- */
