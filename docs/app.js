@@ -413,11 +413,11 @@ function card({l,c},old){
   const gs=['막힘','버벅','술술'].map((t,g)=>B('',()=>{pick=g;msg('');if(!open)ans.click();else draw()}));
   // 녹음하고 막힘, 버벅, 술술까지 골라야 넘어간다. 마이크를 쓸 수 없으면 녹음은 건너뛴다. 되돌아온 카드는 이미 한 것이다
   const lack=()=>[!old&&!noMic&&!mine&&mode!=='live'&&'녹음',pick===null&&'난이도'].filter(Boolean);
-  const nx=B('다음',()=>{const no=lack();if(no.length)return msg({'녹음':'먼저 🎤 녹음을 눌러 말해 주세요.','난이도':'막힘, 버벅, 술술 중에서 하나를 골라 주세요.','녹음,난이도':'먼저 녹음하고, 막힘, 버벅, 술술 중에서 하나를 골라 주세요.'}[no]);
+  const nx=B('다음 ›',()=>{const no=lack();if(no.length)return msg({'녹음':'먼저 🎤 녹음을 눌러 말해 주세요.','난이도':'막힘, 버벅, 술술 중에서 하나를 골라 주세요.','녹음,난이도':'먼저 녹음하고, 막힘, 버벅, 술술 중에서 하나를 골라 주세요.'}[no]);
     msg('');trail=trail.filter(e=>e.l!==l);
     if(old?.g!==pick){const s=S[l.d.id];if(isToday(l.d)&&s.day<today())s.on=today();const was=old?c:s.c[l.id]??c;s.c[l.id]=rate(was,pick);save(l.d.id);logRate(l.id,pick);trail.push({l,was,g:pick})}else trail.push(old);
     onward()},{id:'next'});
-  const pv=B('이전',()=>{msg('');ahead.push(old||{l});view1(trail.pop())},{id:'prev','aria-label':'이전 카드',disabled:!trail.length});
+  const pv=B('‹ 이전',()=>{msg('');ahead.push(old||{l});view1(trail.pop())},{id:'prev','aria-label':'이전 카드',disabled:!trail.length});
   const soon=n=>when(n,l.d);
   const on=m=>{mode=m;draw();if(m==='done'&&want){want=false;hear()}};
   function draw(){
@@ -429,7 +429,7 @@ function card({l,c},old){
     gs.forEach((b,g)=>{b.className='p'+g;b.setAttribute('aria-pressed',pick===g);b.replaceChildren(['막힘','버벅','술술'][g],$('small',{},soon(rate(c,g))))});
     nx.className=lack().length?'':'main';
   }
-  show(count,$('div',{className:'box'},$('div',{className:'ko'},$('small',{},prev?`${l.d.t} · 앞 문장: ${prev.ko}`:`${l.d.t} · 첫 문장`),l.ko),ans),
+  show(count,$('p',{className:'sub ttl'},`${l.d.n+1}. ${l.d.t}`),$('div',{className:'box say'},$('div',{className:'ko'},$('small',{},prev?`앞 문장: ${prev.ko}`:'첫 문장'),l.ko),ans),
     $('div',{className:'spd'},$('div',{className:'seg',role:'group','aria-label':'속도'},...sp),lp),$('div',{className:'row'},rc,my,ab),$('div',{className:'row g'},...gs),$('div',{className:'row nav'},pv,nx));tab('mis');
   draw();
 }
