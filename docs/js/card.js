@@ -38,11 +38,54 @@ function showNextCard() {
   home();
 }
 
+// 자주 틀리는 문장을 보여 주는 화면. 첫 화면에서 연다
+function hardList() {
+  discardRecording();
+  stopSound();
+  msg('');
+  const hard = hardLines();
+  const countText = (item) =>
+    [item.missed && `막힘 ${item.missed}번`, item.slow && `버벅 ${item.slow}번`]
+      .filter(Boolean)
+      .join(' · ');
+  show(
+    make(
+      'div',
+      { className: 'top' },
+      make('h1', {}, '자주 틀리는 문장'),
+      button('첫 화면', home, { id: 'back' }),
+    ),
+    button('이것만 연습', () => practise(hard.map((item) => item.line)), {
+      id: 'practise',
+      className: 'main',
+    }),
+    make(
+      'p',
+      { className: 'sub' },
+      '연습해도 복습 날짜는 그대로예요. 복습에서 이틀 이어서 술술 하면 목록에서 빠져요.',
+    ),
+    make(
+      'div',
+      { className: 'panel', id: 'hard' },
+      ...hard.map((item) =>
+        make(
+          'div',
+          { className: 'then' },
+          make('b', {}, item.line.ko),
+          make('small', {}, countText(item)),
+        ),
+      ),
+    ),
+  );
+  tab('mis');
+  scrollTo(0, 0);
+}
+
 // 자주 틀리는 문장만 연습한다. 술술이 나온 문장은 빠지고, 막힘과 버벅은 맨 뒤로 가서 다시 나온다.
 // 연습이라서 복습 날짜와 학습 기록은 바꾸지 않는다
 function practise(lines, total = lines.length) {
   if (!lines.length) {
-    stats();
+    home();
     return msg('자주 틀리는 문장을 모두 술술 말했어요!');
   }
   const [line, ...others] = lines;
@@ -82,7 +125,7 @@ function card({ line, state }, earlier, practice) {
           ['복습', queued.review.length],
         ]
     ).map(([label, btn]) => make('span', {}, label + ' ', make('b', {}, String(btn)))),
-    button('그만하기', practice ? stats : home),
+    button('그만하기', practice ? hardList : home),
   );
   const answerButton = button(
     `답 보기 (${language.name})`,
@@ -334,6 +377,6 @@ function card({ line, state }, earlier, practice) {
     make('div', { className: 'row g' }, ...ratingButtons),
     make('div', { className: 'row nav' }, previousButton, nextButton),
   );
-  tab(practice ? 'eval' : 'mis');
+  tab('mis');
   draw();
 }

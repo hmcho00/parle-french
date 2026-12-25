@@ -372,7 +372,8 @@ const spokenCount = (day) =>
       .map((item) => item.line.id),
   ]).size;
 
-// 문장마다 그날까지 마지막으로 고른 표시
+// 문장마다 그날까지 마지막으로 공부한 날의 평가: 0 막힘, 1 버벅, 2 술술. 한 번도 안 했으면 없다.
+// 카드는 술술이 나와야 끝나므로 마지막에 고른 것만 보면 거의 다 술술이다. 그래서 그날 한 번이라도 막혔으면 막힘으로 센다
 const lastRatings = (until = today()) => {
   const result = {};
   for (const day in records) {
@@ -383,6 +384,10 @@ const lastRatings = (until = today()) => {
         }
       }
     }
+  }
+  for (const cardId in result) {
+    const [last, , missed, slow] = result[cardId];
+    result[cardId] = missed ? 0 : slow ? 1 : last;
   }
   return result;
 };

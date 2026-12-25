@@ -1,31 +1,4 @@
-// "진도 평가" 탭: 최근 7일 학습량과 술술·버벅·막힘 비율
-
-// 최근 7일 막대그래프
-function weekChart() {
-  const todayNumber = today();
-  const days = Array.from({ length: 7 }, (_, index) => todayNumber - 6 + index);
-  const counts = days.map(spokenCount);
-  const most = Math.max(1, ...counts);
-  return make(
-    'div',
-    { className: 'bars', id: 'bars' },
-    ...days.map((day, index) => {
-      const bar = make('i');
-      bar.style.height = Math.round((counts[index] / most) * 90) + 'px';
-      return make(
-        'div',
-        {},
-        make('b', {}, String(counts[index])),
-        bar,
-        make(
-          'small',
-          {},
-          day === todayNumber ? '오늘' : '일월화수목금토'[new Date(day * DAY).getUTCDay()],
-        ),
-      );
-    }),
-  );
-}
+// "진도 평가" 탭: 매일 공부했는지와 술술·버벅·막힘 비율
 
 // 잔디의 진하기: 0 안 함, 1 일부만 함, 2 오늘의 미션을 끝냄, 3 미션을 끝내고 토크도 함.
 // 하루 양은 앱의 일정이 정하므로, 문장 수가 아니라 할 일을 했는지로 정한다
@@ -122,9 +95,7 @@ function studyHeatmap() {
 
 // 술술, 버벅, 막힘 비율 막대
 function ratingBar(cardIds, ratings) {
-  const counts = [2, 1, 0].map(
-    (rating) => cardIds.filter((id) => ratings[id]?.[0] === rating).length,
-  );
+  const counts = [2, 1, 0].map((rating) => cardIds.filter((id) => ratings[id] === rating).length);
   const all = [
     ['술술', counts[0], 'p2'],
     ['버벅', counts[1], 'p1'],
@@ -144,43 +115,6 @@ function ratingBar(cardIds, ratings) {
       }),
     ),
     make('small', {}, all.map(([label, count]) => label + ' ' + count).join(' · ')),
-  );
-}
-
-// 자주 틀리는 문장 목록과, 그 문장만 연습하는 버튼
-function hardBox() {
-  const hard = hardLines();
-  if (!hard.length) {
-    return make('p', { className: 'sub' }, '막힘이나 버벅을 두 번 이상 고른 문장이 여기에 모여요.');
-  }
-  const countText = (item) =>
-    [item.missed && `막힘 ${item.missed}번`, item.slow && `버벅 ${item.slow}번`]
-      .filter(Boolean)
-      .join(' · ');
-  return make(
-    'div',
-    { id: 'hard' },
-    make(
-      'div',
-      { className: 'panel' },
-      ...hard.map((item) =>
-        make(
-          'div',
-          { className: 'then' },
-          make('b', {}, item.line.ko),
-          make('small', {}, countText(item)),
-        ),
-      ),
-    ),
-    button('이것만 연습', () => practise(hard.map((item) => item.line)), {
-      id: 'practise',
-      className: 'main',
-    }),
-    make(
-      'p',
-      { className: 'sub' },
-      '연습해도 복습 날짜는 그대로예요. 이틀 이어서 술술 하면 목록에서 빠져요.',
-    ),
   );
 }
 
@@ -223,14 +157,8 @@ function stats() {
       ].map(([label, b]) => make('div', {}, make('b', {}, b), label)),
     ),
     make('p', { className: 'sub' }, '오래 기억은 복습 간격이 21일을 넘은 문장이에요.'),
-    make('h2', { className: 'wk' }, '자주 틀리는 문장'),
-    hardBox(),
-    make('h2', { className: 'wk' }, '최근 7일 동안 말한 문장'),
-    weekChart(),
     make('h2', { className: 'wk' }, '학습 잔디'),
     studyHeatmap(),
-    make('h2', { className: 'wk' }, '술술, 버벅, 막힘 변화'),
-    make('div', { className: 'panel', id: 'past' }, ...history),
     make('h2', { className: 'wk' }, '대화별 평가'),
     startedDialogues().length
       ? make(
@@ -249,6 +177,8 @@ function stats() {
           ),
         )
       : make('p', { className: 'sub' }, '첫 대화를 배우면 여기에 나와요.'),
+    make('h2', { className: 'wk' }, '술술, 버벅, 막힘 변화'),
+    make('div', { className: 'panel', id: 'past' }, ...history),
   );
   tab('eval');
   // 계획이 길어 옆으로 넘칠 때는 오늘이 보이는 곳부터 보여 준다

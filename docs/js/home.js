@@ -132,6 +132,7 @@ function home() {
   ).length;
   const recent =
     isRestDay || dialogueToday || day === reviewDay(day) ? null : learnedInWeek(day).at(-1);
+  const hardCount = hardLines().length;
   // 미션 버튼 한 칸(오늘의 진도, 누적 복습)
   const missionCard = (id, smallTitle, title, note, remaining, onStart) => {
     const btn = button('', onStart, { id, disabled: !remaining });
@@ -158,13 +159,14 @@ function home() {
       return btn;
     }),
   );
+  const nameOf = (dialogue) => `${dialogue.n + 1}. ${dialogue.t}`;
   // 안 해도 되는 추가 연습 한 칸
-  const extraCard = (id, smallTitle, title, dialogue, onStart) => {
+  const extraCard = (id, smallTitle, title, note, onStart) => {
     const btn = button('', onStart, { id });
     btn.append(
       make('small', {}, smallTitle),
       make('strong', {}, title),
-      make('small', {}, `${dialogue.n + 1}. ${dialogue.t}`),
+      make('small', {}, note),
       make('span', {}, '시작하기'),
     );
     return make('div', { className: 'mis opt' }, btn);
@@ -271,7 +273,7 @@ function home() {
           'try',
           '시작하기 전에 (기록은 안 남아요)',
           '미리 해 보기',
-          pack.dialogues[0],
+          nameOf(pack.dialogues[0]),
           startTrial,
         )
       : null,
@@ -307,15 +309,24 @@ function home() {
         )
       : null,
     recent
-      ? extraCard('ear2', '한 번 더 연습 (안 해도 돼요)', '섀도잉', recent, () => {
+      ? extraCard('ear2', '한 번 더 연습 (안 해도 돼요)', '섀도잉', nameOf(recent), () => {
           listenDialogue = recent;
           shadowing = true;
           listen();
         })
       : null,
     recent && TALK[recent.id]
-      ? extraCard('lht2', '한 번 더 연습 (안 해도 돼요)', "Let's have a talk", recent, () =>
+      ? extraCard('lht2', '한 번 더 연습 (안 해도 돼요)', "Let's have a talk", nameOf(recent), () =>
           talk(recent, 0, home),
+        )
+      : null,
+    hardCount
+      ? extraCard(
+          'often',
+          '한 번 더 연습 (안 해도 돼요)',
+          '자주 틀리는 문장',
+          `막힘과 버벅이 많은 ${hardCount}문장`,
+          hardList,
         )
       : null,
     partsBox(),
