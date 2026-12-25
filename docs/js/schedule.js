@@ -96,7 +96,7 @@ const allCards = () =>
   );
 
 // 일주일에 대화 1개에서 3개. 새 대화를 배우는 요일(월=0)이고, 쉬거나 빠진 날이 있으면 다음 공부하는 날에 이어서 배운다
-const LEARN_DAYS = { 1: [0], 2: [0, 2], 3: [0, 1, 3] };
+const LEARN_DAYS = language.learnDays;
 
 // 쉬는 날 설정이 바뀐 기록. from 그날부터, days 쉬는 요일(월=0), hol 공휴일에도 쉴지, c 나라('auto'는 지금 있는 나라).
 // 설정을 바꿔도 지난날의 달성과 미완료는 그대로 두려고 한 줄씩 더한다
@@ -152,12 +152,12 @@ const learnDay = (dialogue) => {
 const isTodayDialogue = (dialogue) => !!progress[dialogue.id] && learnDay(dialogue) === today();
 
 // plan: [[몇 번째 대화부터, 일주일에 몇 개], …]. 속도를 바꿔도 지난 주 묶음은 그대로 둔다
-let plan = [[0, 2]];
+let plan = [[0, language.pace]];
 
 // 몇 번째 대화인지에 따라 일주일에 배우는 개수
 const paceAt = (number) => plan.findLast((change) => change[0] <= number)[1];
 
-// 대화 30개를 주마다 묶는다. 예: [[1, 2], [3, 4], …]
+// 대화를 주마다 묶는다. 예: [[1, 2], [3, 4], …]
 function weekGroups() {
   const result = [];
   const total = pack.dialogues.length;
@@ -191,9 +191,15 @@ const hasNewOn = (day) =>
   learnedInWeek(day).length <
     LEARN_DAYS[paceOfWeek(day)].filter((slot) => slot <= weekday(day)).length;
 
+// 복습이 하루 한도보다 많이 밀려서 새 대화를 잠시 멈췄는지(language.js에서 holdNew를 켠 말만)
+const isHoldingNew = () =>
+  language.holdNew && reviewLimit > 0 && dueCards().length + reviewedToday() > reviewLimit;
+
 // 오늘 새로 시작할 대화. 없으면 null
 const newDialogueToday = () =>
-  hasNewOn(today()) && !pack.dialogues.some(isTodayDialogue) ? nextNewDialogue() : null;
+  (trial || (hasNewOn(today()) && !isHoldingNew())) && !pack.dialogues.some(isTodayDialogue)
+    ? nextNewDialogue()
+    : null;
 
 // 한 주의 마지막 공부하는 날(보통 금요일)에는 이번 주 대화를 모두 복습한다. 일주일에 3개면 수요일에도 한다. 배운 다음 날 복습은 앵키 날짜로 나온다
 const isWeekReview = (dialogue, day) => {
@@ -274,10 +280,13 @@ const isDue = (item) =>
     (isWeekReview(item.line.dialogue, today()) && today(item.state.t) < today()));
 
 // 오늘의 미션 둘: 'new' 오늘의 진도, 'rev' 누적 복습(하루 한도까지만). 한도에 걸리면 앵키 날짜가 된 문장이 먼저다
-const LIMITS = [20, 35, 50, 0];
+const LIMITS = language.limits;
 
 // 하루에 복습할 문장 수. 0이면 전부
-let reviewLimit = 35;
+let reviewLimit = language.limit;
+
+// 켜 둔 파트들(language.js의 PARTS)
+let partsOn = language.parts;
 
 // 지금 하는 미션: 'new' 오늘의 진도, 'rev' 누적 복습, null 첫 화면
 let mission = null;
@@ -294,6 +303,10 @@ const isRestPlan = (rules) =>
       Number.isInteger(rule?.from) && Array.isArray(rule.days) && new Set(rule.days).size < 7,
   );
 
+// 저장된 파트가 맞는 모양인지. 하나는 켜져 있어야 한다
+const isPartList = (parts) =>
+  Array.isArray(parts) && parts.length > 0 && parts.every((part) => Object.hasOwn(PARTS, part));
+
 // 다른 기기의 설정이 더 나중 것이면 그것을 쓴다
 const mergeSettings = (settings) => {
   if (settings && LIMITS.includes(settings.limit) && settings.t > settingsTime) {
@@ -304,6 +317,12 @@ const mergeSettings = (settings) => {
     }
     if (isRestPlan(settings.rest)) {
       restPlan = settings.rest;
+    }
+    if (isPartList(settings.parts)) {
+      partsOn = settings.parts;
+      if (pack) {
+        chooseDialogues();
+      }
     }
   }
 };
@@ -316,10 +335,11 @@ const saveSettings = (count) => {
     limit: reviewLimit,
     plan: plan.map(([n, p]) => ({ n, p })),
     rest: restPlan,
+    parts: partsOn,
     t: settingsTime,
   };
   try {
-    localStorage.setItem('fr-talk-limit', JSON.stringify(settings));
+    localStorage.setItem(deviceKey('limit'), JSON.stringify(settings));
   } catch {}
   if (db) {
     saveQueue = saveQueue
@@ -337,6 +357,21 @@ function setRest(change) {
   }
   msg('');
   restPlan = [...restPlan.filter((rule) => rule.from < day), { from: day, days, hol, c }];
+  saveSettings(reviewLimit);
+}
+
+// 파트 하나를 켜거나 끈다
+function togglePart(part) {
+  const next = partsOn.includes(part) ? partsOn.filter((on) => on !== part) : [...partsOn, part];
+  const inFile = pack.file.dialogues.map((dialogue) => dialogue.part);
+  if (!next.some((on) => inFile.includes(on))) {
+    return msg('공부할 파트가 하나는 있어야 해요.');
+  }
+  msg('');
+  partsOn = next;
+  // plan은 대화의 순서 번호로 적혀 있는데 그 번호가 바뀌므로, 지금 속도로 처음부터 다시 묶는다
+  plan = [[0, plan.at(-1)[1]]];
+  chooseDialogues();
   saveSettings(reviewLimit);
 }
 

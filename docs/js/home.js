@@ -218,6 +218,7 @@ function home() {
   const holidays = holidayList(sunday, sunday + 7);
   // 위에서 만든 조각을 화면에 나오는 순서대로 놓는다
   show(
+    languagePicker(),
     make('p', { className: 'sub', id: 'now' }, clockText()),
     make(
       'div',
@@ -236,6 +237,13 @@ function home() {
           newCount,
           reviewCount,
           reviewedCount,
+        )
+      : null,
+    !isRestDay && hasNewOn(day) && isHoldingNew()
+      ? make(
+          'p',
+          { className: 'sub', id: 'hold' },
+          '복습이 밀려서 새 대화는 잠시 쉬어요. 복습을 끝내면 다시 나와요.',
         )
       : null,
     weekStrip,
@@ -310,6 +318,7 @@ function home() {
           talk(recent, 0, home),
         )
       : null,
+    partsBox(),
     limitBox,
     paceBox,
     restBox(day),
@@ -324,7 +333,7 @@ function home() {
           '비공개로 올리기',
           async (event) => {
             event.target.disabled = true;
-            await upload(pack).then(home, () => {
+            await upload(pack.file).then(home, () => {
               home();
               msg('다 올리지 못했어요. 다시 눌러 주세요.');
             });
@@ -352,6 +361,49 @@ const newDayNames = (number) => {
   return learnOn.map((slot) => '월화수목금토일'[slot]).join('·');
 };
 
+// 켜고 끄는 버튼. 켜져 있으면 색이 찬다
+const toggle = (text, on, onclick) => {
+  const btn = button(text, onclick, { 'aria-pressed': String(on) });
+  btn.classList.toggle('on', on);
+  return btn;
+};
+
+// 공부할 파트를 켜고 끄는 곳. 대화 파일에 파트가 둘은 있어야 나온다
+function partsBox() {
+  const parts = Object.keys(PARTS).filter((part) =>
+    pack.file.dialogues.some((dialogue) => dialogue.part === part),
+  );
+  if (parts.length < 2) {
+    return null;
+  }
+  const names = parts.filter((part) => partsOn.includes(part)).map((part) => PARTS[part].short);
+  return make(
+    'details',
+    { className: 'lim', id: 'parts' },
+    make('summary', {}, '공부할 파트: ' + names.join('·')),
+    make(
+      'div',
+      { className: 'row', role: 'group', 'aria-label': '공부할 파트' },
+      ...parts.map((part) => {
+        const btn = toggle(PARTS[part].short, partsOn.includes(part), () => {
+          togglePart(part);
+          const text = document.getElementById('msg').textContent;
+          home();
+          msg(text);
+          document.getElementById('parts').open = true;
+        });
+        btn.setAttribute('aria-label', PARTS[part].name);
+        return btn;
+      }),
+    ),
+    make(
+      'p',
+      { className: 'sub' },
+      '켜면 그 파트의 대화가 교재 순서대로 나와요. 끄면 새 대화도 복습도 쉬고, 외운 기록은 남아요.',
+    ),
+  );
+}
+
 // 쉬는 날을 고르는 곳: 요일, 공휴일, 나라
 function restBox(day) {
   const { days, hol, c } = restRule(day);
@@ -361,11 +413,6 @@ function restBox(day) {
     home();
     msg(text);
     document.getElementById('rest').open = true;
-  };
-  const toggle = (text, on, onclick) => {
-    const btn = button(text, onclick, { 'aria-pressed': String(on) });
-    btn.classList.toggle('on', on);
-    return btn;
   };
   const here = countryHere();
   const countries = [

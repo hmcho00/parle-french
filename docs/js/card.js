@@ -65,7 +65,7 @@ function card({ line, state }, earlier) {
     button('그만하기', home),
   );
   const answerButton = button(
-    '답 보기 (프랑스어)',
+    `답 보기 (${language.name})`,
     () => {
       // 처음 열 때는 설정에 따라 소리를 내고, 열린 문장을 누르면 언제나 소리를 낸다
       const opening = !answerOpen;
@@ -90,7 +90,7 @@ function card({ line, state }, earlier) {
   );
   const playOriginal = () => {
     alternating = hearing = false;
-    play(soundUrl(line), { rate: speed, rep: looping });
+    playSentence(line, { rate: speed, rep: looping });
   };
   const speedButtons = SPEEDS.map((value) =>
     button(speedText(value), () => {
@@ -150,7 +150,7 @@ function card({ line, state }, earlier) {
       alternating = !alternating;
       // 원본과 내 녹음을 한 번씩만 들려주고 멈춘다. 재생 중에 다시 누르면 멈춘다
       if (alternating) {
-        play(soundUrl(line), {
+        playSentence(line, {
           rate: speed,
           then: () =>
             play(myRecording, {
@@ -237,8 +237,11 @@ function card({ line, state }, earlier) {
   function draw() {
     answerButton.replaceChildren(
       ...(answerOpen
-        ? [make('b', { lang: 'fr' }, line.fr), autoSound ? '누르면 다시 들려요' : '누르면 들려요']
-        : ['답 보기 (프랑스어)']),
+        ? [
+            make('b', { lang: languageCode }, line.fr),
+            autoSound ? '누르면 다시 들려요' : '누르면 들려요',
+          ]
+        : [`답 보기 (${language.name})`]),
     );
     autoSoundButton.textContent = autoSound ? '🔊' : '🔇';
     autoSoundButton.title = autoSound ? '답 볼 때 소리 켜짐' : '답 볼 때 소리 꺼짐';

@@ -35,13 +35,17 @@ function lesson(dialogue, back) {
         return;
       }
       draw(index);
-      play(soundUrl(dialogue.lines[index]), {
+      const startedAt = Date.now();
+      const sentence = dialogue.lines[index];
+      playSentence(sentence, {
         rate: speed,
         then: () => {
           if (id !== runId) {
             return;
           }
-          const wait = shadowing ? (audio.duration / speed) * 1200 + 600 : 350;
+          // 기계 음성은 길이를 미리 알 수 없어서 읽는 데 걸린 시간으로 센다
+          const length = sentence.a ? (audio.duration / speed) * 1000 : Date.now() - startedAt;
+          const wait = shadowing ? length * 1.2 + 600 : 350;
           if (shadowing) {
             draw(index, true);
           }
@@ -155,7 +159,7 @@ function lesson(dialogue, back) {
           '',
           () => {
             stop();
-            play(soundUrl(sentence), { rate: speed });
+            playSentence(sentence, { rate: speed });
           },
           {},
         ),
@@ -169,7 +173,7 @@ function lesson(dialogue, back) {
     ...choices(
       [
         ['ko', '한글만'],
-        ['fr', '프랑스어만'],
+        ['fr', language.name + '만'],
         ['all', '둘 다'],
       ],
       textView,
@@ -235,7 +239,7 @@ function lesson(dialogue, back) {
     const sentence = dialogue.lines[index];
     btn.append(
       make('small', {}, sentence.w),
-      make('b', { lang: 'fr' }, sentence.fr),
+      make('b', { lang: languageCode }, sentence.fr),
       make('span', {}, sentence.ko),
     );
     const item = progress[dialogue.id] && allCards().find((entry) => entry.line === sentence);
