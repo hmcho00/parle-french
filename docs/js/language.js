@@ -2,6 +2,15 @@
 //
 // 다른 파일보다 먼저 읽힌다. 말을 바꾸면 앱을 새로 열어서, 두 말의 진도가 섞이지 않게 한다
 
+// 교재의 파트. 대화마다 part에 이 이름이 적혀 있으면 첫 화면에서 파트별로 켜고 끌 수 있다
+const PARTS = {
+  ms: { short: 'MS', name: 'My Story' },
+  rc: { short: 'RC', name: 'Real Conversations' },
+  ue: { short: 'UE', name: 'Useful Expressions' },
+  gf: { short: 'GF', name: 'Grammar Focus' },
+  live: { short: 'Live', name: '라이브 강의' },
+};
+
 // 말마다 다른 것을 모두 여기에 모은다. 말을 하나 더 넣으려면 여기에 한 묶음을 더한다
 const LANGUAGES = {
   fr: {
@@ -15,6 +24,7 @@ const LANGUAGES = {
     limits: [20, 35, 50, 0], // 고를 수 있는 하루 복습 한도. 0이면 전부
     limit: 35, // 처음 한도
     holdNew: false, // 복습이 밀리면 새 대화를 멈출지
+    parts: [], // 처음에 켜 둘 파트. 프랑스어 파일에는 파트가 없다
     learner: 'French (level A1-A2)', // 첨삭을 부탁할 때 알려 주는 수준
     genderNote: ' If the speaker\'s gender matters and is unknown, write forms like "fatigué(e)".',
   },
@@ -29,6 +39,7 @@ const LANGUAGES = {
     limits: [15, 20, 35, 0],
     limit: 15,
     holdNew: true,
+    parts: ['ms', 'rc'], // 양이 너무 많아지지 않게 나머지는 꺼 두고, 하고 싶을 때 켠다
     learner: 'English (level B1)',
     genderNote: '',
   },

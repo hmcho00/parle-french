@@ -90,7 +90,7 @@ function card({ line, state }, earlier) {
   );
   const playOriginal = () => {
     alternating = hearing = false;
-    play(soundUrl(line), { rate: speed, rep: looping });
+    playSentence(line, { rate: speed, rep: looping });
   };
   const speedButtons = SPEEDS.map((value) =>
     button(speedText(value), () => {
@@ -150,7 +150,7 @@ function card({ line, state }, earlier) {
       alternating = !alternating;
       // 원본과 내 녹음을 한 번씩만 들려주고 멈춘다. 재생 중에 다시 누르면 멈춘다
       if (alternating) {
-        play(soundUrl(line), {
+        playSentence(line, {
           rate: speed,
           then: () =>
             play(myRecording, {

@@ -285,6 +285,9 @@ const LIMITS = language.limits;
 // 하루에 복습할 문장 수. 0이면 전부
 let reviewLimit = language.limit;
 
+// 켜 둔 파트들(language.js의 PARTS)
+let partsOn = language.parts;
+
 // 지금 하는 미션: 'new' 오늘의 진도, 'rev' 누적 복습, null 첫 화면
 let mission = null;
 
@@ -300,6 +303,10 @@ const isRestPlan = (rules) =>
       Number.isInteger(rule?.from) && Array.isArray(rule.days) && new Set(rule.days).size < 7,
   );
 
+// 저장된 파트가 맞는 모양인지. 하나는 켜져 있어야 한다
+const isPartList = (parts) =>
+  Array.isArray(parts) && parts.length > 0 && parts.every((part) => Object.hasOwn(PARTS, part));
+
 // 다른 기기의 설정이 더 나중 것이면 그것을 쓴다
 const mergeSettings = (settings) => {
   if (settings && LIMITS.includes(settings.limit) && settings.t > settingsTime) {
@@ -310,6 +317,12 @@ const mergeSettings = (settings) => {
     }
     if (isRestPlan(settings.rest)) {
       restPlan = settings.rest;
+    }
+    if (isPartList(settings.parts)) {
+      partsOn = settings.parts;
+      if (pack) {
+        chooseDialogues();
+      }
     }
   }
 };
@@ -322,6 +335,7 @@ const saveSettings = (count) => {
     limit: reviewLimit,
     plan: plan.map(([n, p]) => ({ n, p })),
     rest: restPlan,
+    parts: partsOn,
     t: settingsTime,
   };
   try {
@@ -343,6 +357,21 @@ function setRest(change) {
   }
   msg('');
   restPlan = [...restPlan.filter((rule) => rule.from < day), { from: day, days, hol, c }];
+  saveSettings(reviewLimit);
+}
+
+// 파트 하나를 켜거나 끈다
+function togglePart(part) {
+  const next = partsOn.includes(part) ? partsOn.filter((on) => on !== part) : [...partsOn, part];
+  const inFile = pack.file.dialogues.map((dialogue) => dialogue.part);
+  if (!next.some((on) => inFile.includes(on))) {
+    return msg('공부할 파트가 하나는 있어야 해요.');
+  }
+  msg('');
+  partsOn = next;
+  // plan은 대화의 순서 번호로 적혀 있는데 그 번호가 바뀌므로, 지금 속도로 처음부터 다시 묶는다
+  plan = [[0, plan.at(-1)[1]]];
+  chooseDialogues();
   saveSettings(reviewLimit);
 }
 

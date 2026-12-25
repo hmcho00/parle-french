@@ -34,7 +34,7 @@ async function startApp() {
   setPack(file);
   // 마이크를 허용하느라 페이지가 다시 열렸으면 하던 곳으로 돌아간다
   const talkDialogue =
-    talkPlace && file.dialogues.find((dialogue) => dialogue.id === talkPlace.dialogueId);
+    talkPlace && pack.dialogues.find((dialogue) => dialogue.id === talkPlace.dialogueId);
   if (talkDialogue && TALK[talkDialogue.id]) {
     return talk(talkDialogue, talkPlace.index, talkList);
   }

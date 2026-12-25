@@ -35,13 +35,17 @@ function lesson(dialogue, back) {
         return;
       }
       draw(index);
-      play(soundUrl(dialogue.lines[index]), {
+      const startedAt = Date.now();
+      const sentence = dialogue.lines[index];
+      playSentence(sentence, {
         rate: speed,
         then: () => {
           if (id !== runId) {
             return;
           }
-          const wait = shadowing ? (audio.duration / speed) * 1200 + 600 : 350;
+          // 기계 음성은 길이를 미리 알 수 없어서 읽는 데 걸린 시간으로 센다
+          const length = sentence.a ? (audio.duration / speed) * 1000 : Date.now() - startedAt;
+          const wait = shadowing ? length * 1.2 + 600 : 350;
           if (shadowing) {
             draw(index, true);
           }
@@ -155,7 +159,7 @@ function lesson(dialogue, back) {
           '',
           () => {
             stop();
-            play(soundUrl(sentence), { rate: speed });
+            playSentence(sentence, { rate: speed });
           },
           {},
         ),

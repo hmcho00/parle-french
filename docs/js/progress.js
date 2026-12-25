@@ -5,10 +5,11 @@
 //   문장 상태의 s: 0 새 문장, 1 배우는 중, 2 복습, 3 다시 배우는 중
 //             k: 배우는 단계(0은 1분, 1은 10분)   d: 다음에 나올 때(s가 1이나 3이면 시각, 2면 날짜)
 //             v: 복습 간격(일)   e: 쉬움 정도(클수록 간격이 빨리 늘어남)   t: 마지막으로 평가한 시각
-//   대화 파일의 문장: id 번호, w 말하는 사람, ko 한국어, fr 배우는 말(영어 파일에서도 이름은 fr), a 음성
+//   대화 파일의 문장: id 번호, w 말하는 사람, ko 한국어, fr 배우는 말(영어 파일에서도 이름은 fr), a 음성(없으면 기계 음성으로 읽는다)
+//   대화 파일의 대화에 part가 있으면 교재의 어느 파트인지다(language.js의 PARTS)
 //   대화 파일의 대화에는 talk(토크 질문)와 words(참고 단어)가 들어 있을 수 있다. 없으면 talk-data.js의 것을 쓴다
 
-// 대화 파일. 대본과 음성이 모두 들어 있고, 고르기 전에는 null
+// 대화 파일(file)과 그중 지금 공부하는 대화들(dialogues). 파일을 고르기 전에는 null
 let pack = null;
 
 // 어느 말의 대화 파일인지. 처음에 만든 프랑스어 파일에는 적혀 있지 않다
@@ -25,14 +26,13 @@ const isDialogueFile = (file) =>
     (dialogue) =>
       dialogue.id &&
       dialogue.lines?.length &&
-      dialogue.lines.every((sentence) => sentence.id && sentence.ko && sentence.fr && sentence.a),
+      dialogue.lines.every((sentence) => sentence.id && sentence.ko && sentence.fr),
   );
 
-// 대화 파일을 앱에서 쓸 수 있게 준비한다. 대화와 문장에 순서 번호를 붙인다
+// 대화 파일을 앱에서 쓸 수 있게 준비한다. 문장에 순서 번호를 붙인다
 const setPack = (file) => {
-  pack = file;
-  file.dialogues.forEach((dialogue, n) => {
-    dialogue.n = n;
+  pack = { file, dialogues: [] };
+  file.dialogues.forEach((dialogue) => {
     if (dialogue.talk) {
       TALK[dialogue.id] = dialogue.talk;
       WORDS[dialogue.id] = dialogue.words ?? [];
@@ -42,6 +42,19 @@ const setPack = (file) => {
       sentence.index = i;
     });
   });
+  chooseDialogues();
+};
+
+// 켜 둔 파트의 대화만 골라 순서 번호를 다시 붙인다. 꺼 둔 대화는 진도를 지우지 않고 화면과 복습에서만 뺀다
+const chooseDialogues = () => {
+  const all = pack.file.dialogues;
+  const chosen = all.filter((dialogue) => !dialogue.part || partsOn.includes(dialogue.part));
+  // 켜 둔 파트가 이 파일에 하나도 없으면 빈 화면이 되지 않게 모두 보여 준다
+  pack.dialogues = chosen.length ? chosen : all;
+  pack.dialogues.forEach((dialogue, n) => {
+    dialogue.n = n;
+  });
+  listenDialogue = null;
 };
 
 // 카드: s 상태(0 새 문장, 1 배우는 중, 2 복습, 3 다시 배우는 중) k 단계 d 다음(1,3은 시각, 2는 날짜) v 간격(일) e 쉬움 정도 t 마지막으로 표시한 시각

@@ -87,8 +87,34 @@ function play(source, { rate = 1, rep: repeat = false, then = null } = {}) {
   });
 }
 
+// 기계 음성을 몇 번째 틀었는지. 멈춘 뒤에 늦게 오는 "끝났다"는 소식을 구별한다
+let voiceTurn = 0;
+
 // 기계 음성을 멈춘다
-const stopVoice = () => window.speechSynthesis?.cancel();
+const stopVoice = () => {
+  voiceTurn++;
+  window.speechSynthesis?.cancel();
+};
+
+// 문장을 들려준다. 원어민 음성이 없는 문장은 기계 음성으로 읽는다
+function playSentence(sentence, { rate = 1, rep: repeat = false, then = null } = {}) {
+  if (sentence.a) {
+    return play(soundUrl(sentence), { rate, rep: repeat, then });
+  }
+  let turn = null;
+  const onEnd = (event) => {
+    if (turn !== voiceTurn) {
+      return;
+    }
+    // 오류로 끝났을 때도 반복하면 끝없이 다시 시도하므로, 잘 끝났을 때만 반복한다
+    if (repeat && event?.type === 'end') {
+      return playSentence(sentence, { rate, rep: repeat, then });
+    }
+    then?.();
+  };
+  readAloud(sentence.fr, onEnd, rate);
+  turn = voiceTurn;
+}
 
 // 나고 있는 소리를 모두 멈춘다
 const stopSound = () => {
@@ -98,8 +124,8 @@ const stopSound = () => {
   audio.pause();
 };
 
-// 고친 글은 원어민 음성이 없어서 기기에 든 기계 음성으로 읽는다
-const readAloud = (text, onEnd) => {
+// 고친 글과 음성이 없는 문장은 원어민 음성이 없어서 기기에 든 기계 음성으로 읽는다
+const readAloud = (text, onEnd, rate = speed) => {
   stopSound();
   if (!window.speechSynthesis) {
     onEnd?.();
@@ -107,8 +133,8 @@ const readAloud = (text, onEnd) => {
   }
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = language.voice;
-  utterance.onend = utterance.onerror = () => onEnd?.();
-  utterance.rate = speed;
+  utterance.onend = utterance.onerror = (event) => onEnd?.(event);
+  utterance.rate = rate;
   const voice = speechSynthesis
     .getVoices()
     .find((item) => item.lang.replace('_', '-').startsWith(language.voice));

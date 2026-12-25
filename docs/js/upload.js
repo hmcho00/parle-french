@@ -42,6 +42,7 @@ async function upload(file) {
     lang: file.lang,
     dialogues: file.dialogues.map((dialogue) => ({
       id: dialogue.id,
+      part: dialogue.part,
       t: dialogue.t,
       talk: dialogue.talk,
       words: dialogue.words,
