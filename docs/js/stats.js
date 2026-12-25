@@ -27,8 +27,16 @@ function weekChart() {
   );
 }
 
-// 잔디의 진하기를 나누는 문장 수. 1문장부터, 10부터, 20부터, 35(처음 정해 둔 하루 복습 한도)부터 한 칸씩 진해진다
-const HEAT_LEVELS = [1, 10, 20, 35];
+// 잔디의 진하기: 0 안 함, 1 일부만 함, 2 오늘의 미션을 끝냄, 3 미션을 끝내고 토크도 함.
+// 하루 양은 앱의 일정이 정하므로, 문장 수가 아니라 할 일을 했는지로 정한다
+const HEAT_NAMES = ['안 함', '일부', '미션 완료', '토크까지'];
+const heatLevel = (day) => {
+  const record = records[day] || {};
+  if (record.a) {
+    return record.l ? 3 : 2;
+  }
+  return record.l || spokenCount(day) ? 1 : 0;
+};
 
 // 학습 잔디: 공부를 시작한 주부터 계획이 끝나는 주까지 하루에 한 칸. 세로는 요일, 가로는 주
 function studyHeatmap() {
@@ -37,9 +45,15 @@ function studyHeatmap() {
   const first = sundayOf(Math.min(START_DAY, ...Object.keys(records).map(Number)));
   const last = sundayOf(Math.max(day, ...schedule().values())) + 6;
   const detail = make('p', { className: 'sub', id: 'heat-day', role: 'status' });
-  const describe = (date, count) => {
-    const text = count ? `${count}문장` : isRest(date) ? '쉬는 날' : '기록 없음';
-    return `${dateName(date)} · ${text}`;
+  const describe = (date) => {
+    const level = heatLevel(date);
+    const count = spokenCount(date);
+    const what = [
+      level > 1 ? '미션 완료' : isRest(date) ? '쉬는 날' : level ? '미션 일부' : '기록 없음',
+      records[date]?.l && '토크',
+      count && `${count}문장`,
+    ];
+    return [dateName(date), ...what.filter(Boolean)].join(' · ');
   };
   const cells = [];
   let pressed = null;
@@ -53,20 +67,19 @@ function studyHeatmap() {
       cells.push(month);
     }
     const isFuture = date > day;
-    const count = isFuture ? 0 : spokenCount(date);
-    const level = HEAT_LEVELS.filter((least) => count >= least).length;
+    const level = isFuture ? 0 : heatLevel(date);
     const cell = button(
       '',
       () => {
         pressed?.setAttribute('aria-pressed', false);
         pressed = cell;
         cell.setAttribute('aria-pressed', true);
-        detail.textContent = describe(date, count);
+        detail.textContent = describe(date);
       },
       {
         className: level ? 'l' + level : isRest(date) ? 'rest' : isFuture ? 'later' : '',
-        disabled: isFuture || (date < START_DAY && !count),
-        'aria-label': describe(date, count),
+        disabled: isFuture || (date < START_DAY && !level),
+        'aria-label': describe(date),
       },
     );
     cell.style.gridArea = `${row} / ${column}`;
@@ -84,16 +97,23 @@ function studyHeatmap() {
     label.style.gridArea = `${row} / 1`;
     cells.push(label);
   }
-  detail.textContent =
-    day < START_DAY ? `${dateName(START_DAY)}부터 채워져요.` : describe(day, spokenCount(day));
-  const legend = make('p', { className: 'heat key', 'aria-hidden': 'true' }, '적게');
-  legend.append(
-    ...['', 'l1', 'l2', 'l3', 'l4'].map((className) => make('i', { className })),
-    '많이',
+  detail.textContent = day < START_DAY ? `${dateName(START_DAY)}부터 채워져요.` : describe(day);
+  const legend = make('p', { className: 'heat key', 'aria-hidden': 'true' });
+  HEAT_NAMES.forEach((name, level) =>
+    legend.append(make('span', {}, make('i', { className: level ? 'l' + level : '' }), name)),
   );
+  // 얼마나 꾸준히 했는지. 오늘은 끝낸 뒤에만 센다
+  const studyDays = Array.from(
+    { length: Math.max(0, day - START_DAY + 1) },
+    (_, i) => START_DAY + i,
+  ).filter((date) => studyDay(date) && (date < day || heatLevel(date) > 1));
+  const doneDays = studyDays.filter((date) => heatLevel(date) > 1).length;
   return make(
     'div',
     { className: 'panel', id: 'heat' },
+    studyDays.length
+      ? make('p', { id: 'steady' }, `공부하는 날 ${studyDays.length}일 중 ${doneDays}일 완료`)
+      : null,
     make('div', { className: 'heat grid' }, ...cells),
     detail,
     legend,
