@@ -67,14 +67,26 @@ function card({ line, state }, earlier) {
   const answerButton = button(
     '답 보기 (프랑스어)',
     () => {
-      if (!answerOpen) {
+      // 처음 열 때는 설정에 따라 소리를 내고, 열린 문장을 누르면 언제나 소리를 낸다
+      const opening = !answerOpen;
+      if (opening) {
         answerOpen = true;
         stopRecording();
       }
-      playOriginal();
+      if (!opening || autoSound) {
+        playOriginal();
+      }
       draw();
     },
     { className: 'ans', id: 'ans' },
+  );
+  const autoSoundButton = button(
+    '',
+    () => {
+      setAutoSound(!autoSound);
+      draw();
+    },
+    { className: 'auto', id: 'auto' },
   );
   const playOriginal = () => {
     alternating = hearing = false;
@@ -83,7 +95,7 @@ function card({ line, state }, earlier) {
   const speedButtons = SPEEDS.map((value) =>
     button(speedText(value), () => {
       speed = value;
-      if (answerOpen) {
+      if (answerOpen && autoSound) {
         playOriginal();
       }
       draw();
@@ -225,9 +237,12 @@ function card({ line, state }, earlier) {
   function draw() {
     answerButton.replaceChildren(
       ...(answerOpen
-        ? [make('b', { lang: 'fr' }, line.fr), '누르면 다시 들려요']
+        ? [make('b', { lang: 'fr' }, line.fr), autoSound ? '누르면 다시 들려요' : '누르면 들려요']
         : ['답 보기 (프랑스어)']),
     );
+    autoSoundButton.textContent = autoSound ? '🔊' : '🔇';
+    autoSoundButton.title = autoSound ? '답 볼 때 소리 켜짐' : '답 볼 때 소리 꺼짐';
+    autoSoundButton.setAttribute('aria-label', autoSoundButton.title);
     speedButtons.forEach((btn, index) =>
       btn.setAttribute('aria-pressed', String(SPEEDS[index] === speed)),
     );
@@ -257,7 +272,12 @@ function card({ line, state }, earlier) {
   // 화면에 나오는 순서: 남은 수, 제목, 한국어와 답, 속도, 녹음, 평가, 이전과 다음
   show(
     counts,
-    make('p', { className: 'sub ttl' }, `${line.dialogue.n + 1}. ${line.dialogue.t}`),
+    make(
+      'p',
+      { className: 'sub ttl' },
+      make('span', {}, `${line.dialogue.n + 1}. ${line.dialogue.t}`),
+      make('b', { id: 'number' }, cardNumber(line)),
+    ),
     make(
       'div',
       { className: 'box say' },
@@ -268,6 +288,7 @@ function card({ line, state }, earlier) {
         line.ko,
       ),
       answerButton,
+      autoSoundButton,
     ),
     make(
       'div',

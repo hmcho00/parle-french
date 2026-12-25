@@ -12,6 +12,24 @@ const audio = new Audio();
 // 지금 고른 속도
 let speed = 1;
 
+// 학습 카드에서 답을 볼 때 소리도 바로 낼지. 장소에 따라 다르므로 계정이 아니라 이 기기에만 기억한다
+const AUTO_SOUND_KEY = 'fr-talk-sound';
+let autoSound = true;
+try {
+  autoSound = localStorage.getItem(AUTO_SOUND_KEY) !== 'off';
+} catch {
+  // 저장소를 못 쓰는 브라우저에서는 기본값(켜짐)으로 둔다
+}
+
+function setAutoSound(on) {
+  autoSound = on;
+  try {
+    localStorage.setItem(AUTO_SOUND_KEY, on ? 'on' : 'off');
+  } catch {
+    // 기억하지 못해도 이번에는 고른 대로 움직인다
+  }
+}
+
 // 섀도잉이면 true, 리스닝이면 false
 let shadowing = false;
 
