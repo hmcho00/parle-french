@@ -1,5 +1,12 @@
 // 인증 달력과 계획표
 
+// from부터 to 전날까지의 공휴일을 글로. 예: 1/1 새해 첫날 · 3/29 부활절 월요일
+const holidayList = (from, to) =>
+  Array.from({ length: to - from }, (_, index) => from + index)
+    .filter(holidayName)
+    .map((day) => `${shortDate(day)} ${holidayName(day)}`)
+    .join(' · ');
+
 // 인증 표시: 테두리는 진도, 안쪽 색은 복습, ×는 둘 다 못 한 날
 function dayBox(day, topText, first = firstDay()) {
   const record = records[day] || {};
@@ -11,11 +18,12 @@ function dayBox(day, topText, first = firstDay()) {
     record.v && '복습 완료',
     missed && '미완료',
     day === todayNumber && '오늘',
+    holidayName(day),
   ]
     .filter(Boolean)
     .join(', ');
   const box = make('div', {
-    className: 'day',
+    className: 'day' + (holidayName(day) ? ' hol' : ''),
     role: 'img',
     'aria-label': `${+dateText(day).slice(5, 7)}월 ${+dateText(day).slice(8)}일 ${name}`,
   });
@@ -77,6 +85,7 @@ function calendar() {
         ...Array.from({ length: new Date(start * DAY).getUTCDay() }, () => make('i')),
         ...Array.from({ length: end - start }, (_, index) => dayBox(start + index, '', first)),
       ),
+      make('p', { className: 'sub hols' }, holidayList(start, end)),
     );
   };
   draw();
@@ -123,28 +132,36 @@ function planTable() {
   let month = monthStart(
     Math.max(day, selectedWeek) <= day + 6 && selectedWeek > thisWeek ? selectedWeek : day,
   );
-  // 화살표: 배우는 날부터 다음 대화 전날까지, 마지막 대화는 목요일까지. 금요일은 한 주 복습
+  // 화살표: 배우는 날부터 다음 대화 전날까지, 마지막 대화는 한 주 복습 전날까지. 한 주 복습은 마지막 공부하는 날(보통 금요일)
   const weekPlan = (monday) => {
     const dialogues = (dialoguesByWeek[monday] || []).toSorted(
       (first, second) => learnDays.get(first) - learnDays.get(second),
     );
+    const last = reviewDay(monday) - monday;
     const arrows = dialogues.map((dialogue, i) => {
       const from = weekday(learnDays.get(dialogue));
       const to =
-        i + 1 < dialogues.length ? weekday(learnDays.get(dialogues[i + 1])) : Math.max(4, from + 1);
+        i + 1 < dialogues.length
+          ? weekday(learnDays.get(dialogues[i + 1]))
+          : Math.max(last, from + 1);
       return { dialogue, from, to };
     });
     return {
       arrows,
+      last,
       hasReview:
-        (dialogues.length && arrows.at(-1).to === 4) ||
+        (dialogues.length && arrows.at(-1).to === last) ||
         (!dialogues.length &&
           monday > mondays[0] &&
           (monday <= thisWeek || monday > mondays.at(-1))),
     };
   };
   const body = make('div');
-  const dayText = (from, to) => [...'월화수목금'].slice(from, to).join('·');
+  // 그 주의 요일 가운데 공부하는 날(rest가 true면 쉬는 날)만 글로
+  const dayText = (monday, from, to, rest = false) =>
+    [...'월화수목금토일']
+      .filter((_, slot) => slot >= from && slot < to && isRest(monday + slot) === rest)
+      .join('·');
   const draw = () => {
     const monthEnd = addMonths(month, 1);
     const rows = [];
@@ -166,7 +183,7 @@ function planTable() {
             (arrows
               .map(
                 (arrow) =>
-                  `${dayText(arrow.from, arrow.to)} 대화 ${arrow.dialogue.n + 1}${isDone(arrow.dialogue) ? ' 끝냄' : ''}`,
+                  `${dayText(monday, arrow.from, arrow.to)} 대화 ${arrow.dialogue.n + 1}${isDone(arrow.dialogue) ? ' 끝냄' : ''}`,
               )
               .join(', ') || (hasReview ? '복습' : '일정 없음')),
         },
@@ -178,29 +195,54 @@ function planTable() {
             'span',
             {
               className:
-                'pd' + (date < month || date >= monthEnd ? ' o' : '') + (date === day ? ' t' : ''),
+                'pd' +
+                (date < month || date >= monthEnd ? ' o' : '') +
+                (date === day ? ' t' : '') +
+                (holidayName(date) ? ' hol' : ''),
             },
             String(+dateText(date).slice(8)),
           ),
         );
       }
-      for (const { dialogue, from, to } of arrows) {
-        const arrow = make(
-          'span',
-          {
-            className:
-              'pa' +
-              (isDone(dialogue) ? ' ok' : monday > currentWeek ? ' f' : dialogue.n % 2 ? ' b' : ''),
-          },
-          (isDone(dialogue) ? '✓ ' : '') + (to - from > 1 ? '대화 ' : '') + (dialogue.n + 1),
-        );
-        arrow.style.gridColumn = `${from + 2}/${to + 2}`;
-        btn.append(arrow);
-      }
-      if (hasReview) {
-        const arrow = make('span', { className: 'pa r' }, '복습');
-        arrow.style.gridColumn = arrows.length ? '6' : '2/7';
-        btn.append(arrow);
+      // 한 줄은 일요일에 시작하고 한 주 계획은 월요일에 시작한다. 일요일에 걸친 부분은 다음 줄 첫 칸에 그린다
+      const place = (arrow, from, to) => {
+        const start = Math.max(from, sunday);
+        const end = Math.min(to, sunday + 7);
+        if (start < end) {
+          arrow.style.gridColumn = `${start - sunday + 1}/${end - sunday + 1}`;
+          btn.append(arrow);
+        }
+      };
+      for (const first of [monday - 7, monday]) {
+        const week = weekPlan(first);
+        for (const { dialogue, from, to } of week.arrows) {
+          place(
+            make(
+              'span',
+              {
+                className:
+                  'pa' +
+                  (isDone(dialogue)
+                    ? ' ok'
+                    : first > currentWeek
+                      ? ' f'
+                      : dialogue.n % 2
+                        ? ' b'
+                        : ''),
+              },
+              (isDone(dialogue) ? '✓ ' : '') + (to - from > 1 ? '대화 ' : '') + (dialogue.n + 1),
+            ),
+            first + from,
+            first + to,
+          );
+        }
+        if (week.hasReview) {
+          place(
+            make('span', { className: 'pa r' }, '복습'),
+            first + (week.arrows.length ? week.last : 0),
+            first + week.last + 1,
+          );
+        }
       }
       rows.push(btn);
     }
@@ -214,7 +256,7 @@ function planTable() {
         },
         { 'aria-label': step < 0 ? '지난달' : '다음 달' },
       );
-    const { arrows, hasReview } = weekPlan(selectedWeek);
+    const { arrows, hasReview, last } = weekPlan(selectedWeek);
     body.replaceChildren(
       make(
         'div',
@@ -250,12 +292,14 @@ function planTable() {
             selectedWeek === thisWeek ? '이번 주' : selectedWeek === thisWeek + 7 ? '다음 주' : '',
           ),
         ),
-        make('p', {}, make('b', {}, '일'), make('span', {}, '한 주 계획, 워밍업')),
+        isRest(selectedWeek - 1)
+          ? make('p', {}, make('b', {}, '일'), make('span', {}, '한 주 계획, 워밍업'))
+          : null,
         ...arrows.map(({ dialogue, from, to }) =>
           make(
             'p',
             {},
-            make('b', {}, dayText(from, to)),
+            make('b', {}, dayText(selectedWeek, from, to)),
             make('span', {}, `${isDone(dialogue) ? '✓ ' : ''}${dialogue.n + 1}. ${dialogue.t}`),
           ),
         ),
@@ -263,13 +307,28 @@ function planTable() {
           ? make(
               'p',
               {},
-              make('b', {}, arrows.length ? '금' : '평일'),
+              make('b', {}, dayText(selectedWeek, arrows.length ? last : 0, 7)),
               make('span', {}, arrows.length ? '한 주 동안 배운 대화 복습' : '지난 대화 복습'),
             )
           : arrows.length
             ? null
             : make('p', {}, make('b'), make('span', {}, '일정이 없어요')),
-        make('p', {}, make('b', {}, '토'), make('span', {}, '휴식')),
+        dayText(selectedWeek, 0, 6, true)
+          ? make(
+              'p',
+              {},
+              make('b', {}, dayText(selectedWeek, 0, 6, true)),
+              make('span', {}, '휴식'),
+            )
+          : null,
+        holidayList(selectedWeek - 1, selectedWeek + 6)
+          ? make(
+              'p',
+              { className: 'hols' },
+              make('b', {}, '공휴일'),
+              make('span', {}, holidayList(selectedWeek - 1, selectedWeek + 6)),
+            )
+          : null,
       ),
     );
   };

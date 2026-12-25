@@ -218,7 +218,7 @@ const receiveProgress = (snapshot) => {
   keepRecords();
 };
 
-// records[날짜]={r:{문장:[결과 0~2, 시각]}, n:진도 달성, v:복습 달성, a:그날 미션을 모두 달성}
+// records[날짜]={r:{문장:[마지막 결과 0~2, 시각, 막힘 횟수, 버벅 횟수]}, n:진도 달성, v:복습 달성, a:그날 미션을 모두 달성}
 const records = {};
 
 // 그 날의 기록이 들어갈 문서 이름. 예: log-2026-12
@@ -267,10 +267,16 @@ const saveRecords = (id) => {
   }
 };
 
-// 막힘, 버벅, 술술을 고를 때마다 오늘 기록에 남긴다
-const recordRating = (cardId, rating) => {
+// 막힘, 버벅, 술술을 고를 때마다 오늘 기록에 남긴다. 마지막에 술술을 골라도 그날 틀린 횟수는 남는다.
+// 이전 카드로 돌아가 평가를 바꿨으면 changedFrom(바꾸기 전 평가)은 세지 않는다
+const recordRating = (cardId, rating, changedFrom = null) => {
   const day = today();
-  (records[day] ??= { r: {} }).r[cardId] = [rating, Date.now()];
+  const record = (records[day] ??= { r: {} });
+  const misses = [0, 1].map((kind) => {
+    const before = record.r[cardId]?.[2 + kind] || 0;
+    return Math.max(0, before - (changedFrom === kind) + (rating === kind));
+  });
+  record.r[cardId] = [rating, Date.now(), ...misses];
   updateAchievements();
   saveRecords(recordId(day));
 };

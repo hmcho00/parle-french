@@ -2,6 +2,7 @@
 // 한 파일에서 만든 함수는 다른 파일에서도 그대로 쓸 수 있다.
 const appFiles = [
   'js/base.js', // 어느 화면에서나 쓰는 기본 도구
+  'js/holidays.js', // 나라별 공휴일
   'js/progress.js', // 진도와 학습 기록 저장
   'js/upload.js', // 대화 파일 올리기와 내려받기
   'js/schedule.js', // 오늘 할 것 정하기(앵키 규칙)
