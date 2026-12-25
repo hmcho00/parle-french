@@ -44,7 +44,7 @@ button:focus-visible,.file:focus-within{outline:3px solid var(--edge);outline-of
 #tell{margin:0;font-size:15px;color:var(--sub);font-variant-numeric:tabular-nums}#tell.say{color:var(--fr);font-weight:700}#which{font-size:19px;font-weight:700;min-height:54px}.eye{margin-bottom:-4px}
 .spd{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:8px;margin-top:10px}.spd .seg button{min-height:42px}.spd>button{padding:4px;font-size:15px}@media(max-width:359px){.seg button{font-size:12.5px;padding:0}.spd{grid-template-columns:minmax(0,1fr) 76px;gap:6px}.spd>button{font-size:14px}}
 
-.v-ko b[lang=fr],.v-fr button>span{display:none}.v-ko button>span{font-size:18px}
+.v-ko b[lang],.v-fr button>span{display:none}.v-ko button>span{font-size:18px}
 .wk{margin:20px 0 0}.lines strong{display:block}.lines .had button{border-left:6px solid var(--fr)}.lines .now button{border-left:6px solid var(--edge)}
 .hero{display:grid;grid-template-columns:132px minmax(0,1fr);gap:18px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;margin:12px 0}
 .ring{width:132px;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;text-align:center;background:conic-gradient(var(--fr) var(--p),var(--btn) 0)}.ring>div{display:grid;place-content:center;width:106px;aspect-ratio:1;border-radius:50%;background:var(--card)}
