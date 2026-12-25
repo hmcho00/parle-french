@@ -179,7 +179,7 @@ async function connect(store) {
       Object.keys(here).some(
         (day) =>
           !there[day] ||
-          ['n', 'v', 'a'].some((field) => here[day][field] && !there[day][field]) ||
+          ['n', 'v', 'a', 'l'].some((field) => here[day][field] && !there[day][field]) ||
           Object.keys(here[day].r).some(
             (cardId) => !there[day].r[cardId] || there[day].r[cardId][1] < here[day].r[cardId][1],
           ),
@@ -218,7 +218,7 @@ const receiveProgress = (snapshot) => {
   keepRecords();
 };
 
-// records[날짜]={r:{문장:[마지막 결과 0~2, 시각, 막힘 횟수, 버벅 횟수]}, n:진도 달성, v:복습 달성, a:그날 미션을 모두 달성}
+// records[날짜]={r:{문장:[마지막 결과 0~2, 시각, 막힘 횟수, 버벅 횟수]}, n:진도 달성, v:복습 달성, a:그날 미션을 모두 달성, l:토크에서 녹음함}
 const records = {};
 
 // 그 날의 기록이 들어갈 문서 이름. 예: log-2026-12
@@ -229,7 +229,7 @@ const mergeRecords = (incoming) => {
   for (const day in incoming?.days || {}) {
     const mine = (records[day] ??= { r: {} });
     const theirs = incoming.days[day];
-    for (const field of ['n', 'v', 'a']) {
+    for (const field of ['n', 'v', 'a', 'l']) {
       if (theirs[field]) {
         mine[field] = 1;
       }
@@ -279,6 +279,16 @@ const recordRating = (cardId, rating, changedFrom = null) => {
   record.r[cardId] = [rating, Date.now(), ...misses];
   updateAchievements();
   saveRecords(recordId(day));
+};
+
+// 토크에서 녹음한 날을 기록한다
+const recordTalk = () => {
+  const day = today();
+  const record = (records[day] ??= { r: {} });
+  if (!record.l) {
+    record.l = 1;
+    saveRecords(recordId(day));
+  }
 };
 
 // 오늘 미션을 달성했는지 보고 기록한다. 새로 달성한 것이 있으면 true

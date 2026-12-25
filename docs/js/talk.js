@@ -461,6 +461,7 @@ function talk(dialogue, index = 0, back = home) {
       const key = 'rec:' + id + ':' + recordingSlot;
       const blob = lastRecording;
       setSound(recordingSlot, blob);
+      recordTalk();
       blob
         .arrayBuffer()
         .then((bytes) =>
