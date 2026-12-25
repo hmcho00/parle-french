@@ -396,6 +396,30 @@ function queue() {
   return { learning, review, unseen };
 }
 
+// 카드 오른쪽 위에 보이는 번호. 예: 4/6
+// 같은 문장이 다시 나오면 같은 번호가 나온다. 몇 번을 더 보든 전체 수가 늘지 않게 하기 위해서다
+function cardNumber(line) {
+  const { dialogue } = line;
+  // 오늘의 진도: 대화에서 몇 번째 문장인지
+  if (isTodayDialogue(dialogue)) {
+    return `${line.index + 1}/${dialogue.lines.length}`;
+  }
+  // 누적 복습: 오늘 몇 번째로 복습하는 문장인지. 오늘 평가한 순서대로 번호를 매기고, 아직 안 한 문장이 그 뒤에 온다
+  const reviewIds = new Set(
+    allCards()
+      .filter((item) => !isTodayCard(item))
+      .map((item) => item.line.id),
+  );
+  const ratings = records[today()]?.r || {};
+  const done = Object.keys(ratings).filter((id) => reviewIds.has(id));
+  const { learning, review } = queue();
+  const left = [...learning, ...review]
+    .map((item) => item.line.id)
+    .filter((id) => reviewIds.has(id) && !done.includes(id));
+  const place = done.includes(line.id) ? done.indexOf(line.id) : done.length;
+  return `${place + 1}/${done.length + left.length}`;
+}
+
 // 오늘 미션이 어디까지 됐는지 보고, 새로 달성했으면 기록한다
 function countLeft() {
   const missionBefore = mission;

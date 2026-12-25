@@ -240,8 +240,9 @@ function card({ line, state }, earlier) {
         ? [make('b', { lang: 'fr' }, line.fr), autoSound ? '누르면 다시 들려요' : '누르면 들려요']
         : ['답 보기 (프랑스어)']),
     );
-    autoSoundButton.textContent = autoSound ? '🔊 답 볼 때 소리 켜짐' : '🔇 답 볼 때 소리 꺼짐';
-    autoSoundButton.setAttribute('aria-pressed', String(autoSound));
+    autoSoundButton.textContent = autoSound ? '🔊' : '🔇';
+    autoSoundButton.title = autoSound ? '답 볼 때 소리 켜짐' : '답 볼 때 소리 꺼짐';
+    autoSoundButton.setAttribute('aria-label', autoSoundButton.title);
     speedButtons.forEach((btn, index) =>
       btn.setAttribute('aria-pressed', String(SPEEDS[index] === speed)),
     );
@@ -271,7 +272,12 @@ function card({ line, state }, earlier) {
   // 화면에 나오는 순서: 남은 수, 제목, 한국어와 답, 속도, 녹음, 평가, 이전과 다음
   show(
     counts,
-    make('p', { className: 'sub ttl' }, `${line.dialogue.n + 1}. ${line.dialogue.t}`),
+    make(
+      'p',
+      { className: 'sub ttl' },
+      make('span', {}, `${line.dialogue.n + 1}. ${line.dialogue.t}`),
+      make('b', { id: 'number' }, cardNumber(line)),
+    ),
     make(
       'div',
       { className: 'box say' },
