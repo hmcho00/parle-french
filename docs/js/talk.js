@@ -53,160 +53,6 @@ const doneQuestions = (dialogue) =>
   (TALK[dialogue.id] || []).filter((_, index) => myTalks[talkId(dialogue, index)]?.fixed?.length)
     .length;
 
-// 받아쓰기: 브라우저에 든 프랑스어 음성 인식을 쓴다. 소리는 브라우저 회사(구글이나 애플)가 글로 바꾼다
-// both: 녹음과 받아쓰기를 같이 할 수 있는지. 컴퓨터 크롬은 되고, 사파리와 휴대폰은 마이크를 하나만 쓸 수 있어서 따로 한다
-//
-// 사파리에는 받아쓰기를 앱이 중간에 멈추면 그다음부터 아무 말도 못 듣는 오류가 있다(https://bugs.webkit.org/show_bug.cgi?id=321436).
-// 그래서 both가 아니면 1) 먼저 질문을 소리로 읽어 주고, 2) 한 번에 한 마디만 듣고, 3) 말이 끝나 저절로 멈출 때까지 기다린다.
-function browserDictation() {
-  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!Recognition) {
-    return null;
-  }
-  const both = !!navigator.userAgentData && !navigator.userAgentData.mobile;
-  const QUIET_SECONDS = 12; // 이만큼 지나도 들은 말이 없으면 알려 주고, 한 번 더 누르면 멈출 수 있게 한다
-  const finals = new Set();
-  const partials = new Set();
-  const states = new Set();
-  const listenTo = (group) => (listener) => {
-    group.add(listener);
-    return () => group.delete(listener);
-  };
-  const notify = (group, news) => group.forEach((listener) => listener(news));
-  let recognizer = null; // 지금 듣고 있는 음성 인식기
-  let asking = null; // 질문을 읽어 주는 중
-  let keepGoing = false;
-  let forceStop = null; // 저절로 안 멈출 때만 쓰는 강제로 멈추기
-
-  // 질문을 읽어 주고 0.4초 뒤에 끝난다. 끝났다는 신호가 안 오면 8초 뒤에 넘어간다. 그사이에 화면을 떠났으면 false
-  const ask = (question) =>
-    new Promise((resolve) => {
-      const turn = (asking = {});
-      const done = () => setTimeout(() => resolve(asking === turn), 400);
-      setTimeout(done, 8000);
-      notify(states, { state: 'asking' });
-      readAloud(question, done);
-    });
-
-  const listenOnce = () =>
-    new Promise((resolve, reject) => {
-      const session = new Recognition();
-      let notFinal = ''; // 들었지만 아직 확정되지 않은 말
-      let quietTimer = 0;
-      recognizer = session;
-      session.lang = 'fr-FR';
-      session.interimResults = true;
-      session.continuous = both;
-      keepGoing = both;
-      const finish = (deaf) => {
-        if (recognizer !== session) {
-          return;
-        }
-        clearTimeout(quietTimer);
-        forceStop = null;
-        if (notFinal.trim()) {
-          notify(finals, { text: notFinal });
-        }
-        recognizer = null;
-        keepGoing = false;
-        notify(states, { state: 'idle', deaf });
-      };
-      const waitForQuiet = () => {
-        clearTimeout(quietTimer);
-        if (both) {
-          return;
-        }
-        quietTimer = setTimeout(() => {
-          forceStop = () => {
-            finish(true);
-            session.abort();
-          };
-          notify(states, { state: 'quiet' });
-        }, QUIET_SECONDS * 1000);
-      };
-      session.onstart = () => {
-        waitForQuiet();
-        notify(states, { state: 'listening' });
-        resolve();
-      };
-      session.onresult = (event) => {
-        waitForQuiet();
-        notFinal = '';
-        // 사파리는 확정 신호를 안 주거나 두 번 주기도 해서, 끝날 때 전체를 한 번만 적는다
-        for (let i = both ? event.resultIndex : 0; i < event.results.length; i++) {
-          const text = event.results[i][0].transcript;
-          if (both && event.results[i].isFinal) {
-            notify(finals, { text });
-          } else {
-            notFinal += text;
-          }
-        }
-        notify(partials, { text: notFinal });
-      };
-      session.onerror = (event) => {
-        if (event.error === 'no-speech') {
-          return;
-        }
-        keepGoing = false;
-        reject({ code: event.error });
-        // 오류 뒤에 끝났다는 신호가 안 오는 브라우저도 있다
-        setTimeout(() => finish(event.error === 'aborted'), 1000);
-      };
-      session.onend = () => {
-        // 크롬은 말이 없으면 혼자 멈추므로 다시 켠다
-        if (keepGoing) {
-          try {
-            return session.start();
-          } catch {}
-        }
-        finish(false);
-      };
-      try {
-        session.start();
-      } catch (error) {
-        recognizer = null;
-        reject(error);
-      }
-    });
-
-  return {
-    both,
-    active: () => !!recognizer || !!asking,
-    onFinal: listenTo(finals),
-    onPartial: listenTo(partials),
-    onState: listenTo(states),
-    start: async ({ question }) => {
-      if (!both) {
-        const stillHere = await ask(question);
-        if (!stillHere) {
-          throw { code: 'stopped' };
-        }
-        asking = null;
-      }
-      return listenOnce();
-    },
-    stop: async () => {
-      if (asking) {
-        asking = null;
-        notify(states, { state: 'idle' });
-      }
-      keepGoing = false;
-      if (both) {
-        recognizer?.stop();
-      }
-    },
-    // 오래 조용할 때만 멈춘다. 멈췄으면 true
-    stopIfQuiet: () => {
-      const canStop = !!forceStop;
-      forceStop?.();
-      return canStop;
-    },
-  };
-}
-
-// 받아쓰기를 할 수 없는 브라우저에서는 null
-const dictation = browserDictation();
-
 // Claude에 보낼 첨삭 부탁 글. 배우는 사람 수준과 답의 모양을 영어로 알려 준다
 const correctionRequest = (
   question,
@@ -300,12 +146,9 @@ function talk(dialogue, index = 0, back = home) {
   let mode = 'idle';
   const cleanups = [];
   let hintMode = 'ko';
-  // 화면을 떠날 때 소리와 받아쓰기를 멈추고 글을 저장한 뒤 다음 화면(action)으로 간다
+  // 화면을 떠날 때 소리를 멈추고 글을 저장한 뒤 다음 화면(action)으로 간다
   const leaveTo = (action) => () => {
     cleanups.forEach((cleanup) => cleanup());
-    if (dictation?.active()) {
-      dictation.stop().catch(() => {});
-    }
     window.speechSynthesis?.cancel();
     saveTexts();
     action();
@@ -340,20 +183,13 @@ function talk(dialogue, index = 0, back = home) {
     '',
     () => {
       if (erased) {
-        box.value = erased.text;
-        myTalks[id] = { ...myTalks[id], raw: erased.raw };
+        box.value = erased;
         erased = null;
       } else {
-        erased = { text: box.value, raw: myTalks[id]?.raw || '' };
+        erased = box.value;
         box.value = '';
-        myTalks[id] = { ...myTalks[id], raw: '' };
-        heardText = '';
-        if (textBefore !== null) {
-          textBefore = '';
-        }
       }
       saveTexts();
-      showFirstTry();
       drawClear();
     },
     { id: 'clear' },
@@ -375,71 +211,7 @@ function talk(dialogue, index = 0, back = home) {
     drawClear();
     msg('글 상자에 넣었어요: ' + text);
   };
-  // 들은 말을 글 칸에 적는다. 말로 받아쓰기는 늘 앞의 글에 이어 적는다.
-  // 녹음과 함께 할 때는 앞 녹음이 지워지므로, 글도 안 고쳤으면 새로 말한 것으로 바꾸고 고쳤으면 이어 적는다
-  let heardText = '';
-  let textBefore = null; // 받아쓰기 전에 있던 글. 받아쓰는 중이 아니면 null
-  let joint = '\n'; // 앞의 글과 새 말 사이. 시작 표현을 눌러 띄어쓰기로 끝났으면 같은 줄에 잇는다
-  const together = dictation && dictation.both !== false;
-  const liveText = make('p', { id: 'live', className: 'sub' });
-  const firstTry = make('details', { className: 'lim', id: 'raw' });
-  const showHeard = () => {
-    box.value = (textBefore ? textBefore + joint : '') + heardText;
-    drawClear();
-  };
-  const beginDictation = () => {
-    const typed = box.value.trim();
-    heardText = '';
-    textBefore = together && typed === (myTalks[id]?.raw || '') ? '' : typed;
-    joint = box.value.endsWith(' ') ? ' ' : '\n';
-    msg('');
-    return dictation.start({ language: 'fr', question }).catch((error) => {
-      textBefore = null;
-      if (error?.code !== 'stopped') {
-        msg('받아쓰기를 시작하지 못했어요. 녹음은 할 수 있고, 글은 직접 써도 돼요.');
-      }
-    });
-  };
-  const stopDictation = () => {
-    if (dictation?.active()) {
-      dictation.stop().catch(() => {});
-    }
-  };
-  const finishDictation = (deaf) => {
-    liveText.textContent = '';
-    if (textBefore === null) {
-      return;
-    }
-    const kept = textBefore;
-    textBefore = null;
-    if (!heardText && deaf) {
-      return msg(
-        '사파리가 소리를 못 듣고 있어요. 1~2분 뒤에 다시 누르거나, 글 칸을 누르고 키보드의 마이크로 말해 주세요.',
-      );
-    }
-    if (!heardText) {
-      return msg('받아쓴 말이 없어요. 조금 더 크게 말해 보거나 직접 써도 돼요.');
-    }
-    myTalks[id] = {
-      ...myTalks[id],
-      text: box.value.trim(),
-      memo: memo.value.trim(),
-      raw: kept ? ((myTalks[id]?.raw || '') + '\n' + heardText).trim() : heardText,
-    };
-    saveTalk(id);
-    showFirstTry();
-  };
-  const showFirstTry = () => {
-    const spoken = myTalks[id]?.raw;
-    firstTry.hidden = !spoken;
-    if (spoken) {
-      firstTry.replaceChildren(
-        make('summary', {}, '처음 말한 그대로 보기'),
-        make('p', { lang: 'fr' }, spoken),
-      );
-    }
-  };
-  // 녹음은 질문마다 둘을 남긴다: a 처음 녹음(받아쓰기도 함), b 첨삭 후 녹음. 이 기기에만 저장하고, 다시 녹음하면 그 칸만 바뀐다
+  // 녹음은 질문마다 둘을 남긴다: a 처음 녹음, b 첨삭 후 녹음. 이 기기에만 저장하고, 다시 녹음하면 그 칸만 바뀐다
   const sounds = {};
   const buttons = {};
   const warnings = {
@@ -508,9 +280,6 @@ function talk(dialogue, index = 0, back = home) {
           if (mode === 'live') {
             return stopRecording();
           }
-          if (!together && dictation?.active()) {
-            return msg('받아쓰기가 끝나면 눌러 주세요.');
-          }
           if (sounds[slot] && confirmed !== slot) {
             askOverwrite(slot);
             return draw();
@@ -519,9 +288,6 @@ function talk(dialogue, index = 0, back = home) {
           comparing = 0;
           listening = '';
           recordingSlot = slot;
-          if (slot === 'a' && together) {
-            beginDictation();
-          }
           startRecording(onRecording);
         },
         { id: recordButtonId },
@@ -573,9 +339,6 @@ function talk(dialogue, index = 0, back = home) {
   };
   const onRecording = (newMode) => {
     mode = newMode;
-    if (newMode === 'done' || newMode === 'off') {
-      stopDictation();
-    }
     if (newMode === 'done') {
       const key = 'rec:' + id + ':' + recordingSlot;
       const blob = lastRecording;
@@ -604,56 +367,6 @@ function talk(dialogue, index = 0, back = home) {
     () => clearTimeout(timer),
     () => Object.values(sounds).forEach((url) => URL.revokeObjectURL(url)),
   );
-  const dictateButton =
-    dictation && !together
-      ? button(
-          '말로 받아쓰기',
-          () => {
-            if (dictation.active() && dictation.stopIfQuiet()) {
-              return;
-            }
-            if (dictation.active()) {
-              return msg('아직 듣고 있어요. 말이 끝나면 저절로 멈춰요.');
-            }
-            discardRecording();
-            onRecording('idle');
-            beginDictation();
-          },
-          { id: 'dict' },
-        )
-      : null;
-  if (dictation) {
-    cleanups.push(
-      dictation.onFinal(({ text }) => {
-        if (textBefore === null) {
-          return;
-        }
-        heardText = (heardText + ' ' + text).replace(/\s+/g, ' ').trim();
-        liveText.textContent = '';
-        showHeard();
-      }),
-      dictation.onPartial?.(({ text }) => {
-        if (textBefore !== null) {
-          liveText.textContent = text;
-        }
-      }) || (() => {}),
-      dictation.onState(({ state, deaf }) => {
-        if (dictateButton) {
-          dictateButton.textContent =
-            { asking: '🔊 질문 듣기…', listening: '듣는 중… 이제 말하세요', quiet: '멈추기' }[
-              state
-            ] || '말로 받아쓰기';
-          dictateButton.className = state === 'listening' || state === 'quiet' ? 'rec' : '';
-          if (state === 'quiet' && !liveText.textContent) {
-            msg('들리는 말이 없어요. 지금 말하거나, 멈추기를 누르세요.');
-          }
-        }
-        if (state === 'idle') {
-          finishDictation(deaf);
-        }
-      }),
-    );
-  }
   // 3번 첨삭: 글을 복사해 Claude에 물어보고, 받은 답을 붙여 넣으면 읽어서 저장한다
   const manualCorrection = () => {
     const copy = button(
@@ -896,36 +609,22 @@ function talk(dialogue, index = 0, back = home) {
     make('h2', {}, '메모'),
     memo,
     make('h2', {}, '1. 말하고 녹음하기'),
-    make(
-      'p',
-      { className: 'sub' },
-      '틀려도 괜찮아요. 한 문장도, 세 문장도 좋아요.' +
-        (together ? ' 말한 것이 아래에 글로 나와요.' : ''),
-    ),
+    make('p', { className: 'sub' }, '틀려도 괜찮아요. 한 문장도, 세 문장도 좋아요.'),
     make('div', { className: 'row one' }, ...buttons.a),
     warnings.a,
-    liveText,
-    make('h2', { className: 'wk' }, '2. 글 보고 스스로 고치기'),
+    make('h2', { className: 'wk' }, '2. 들으며 적고 스스로 고치기'),
     make(
       'p',
       { className: 'sub' },
-      dictation
-        ? '틀린 곳을 찾아 직접 고쳐 보세요. 받아쓰기가 잘못 들은 곳도 있을 수 있어요.' +
-            (together
-              ? ''
-              : ' 말로 받아쓰기는 질문을 들려준 뒤 한 번에 한 마디씩 듣고, 누를 때마다 이어서 적어요.')
-        : '키보드의 마이크 버튼을 누르고 말해도 글로 써져요. 키보드를 프랑스어로 바꾸면 더 정확해요.',
+      '내 녹음을 들으며 말한 대로 적고, 틀린 곳을 직접 고쳐 보세요. 못 들은 곳은 다시 들어도 돼요.',
     ),
-    dictateButton ? make('div', { className: 'row' }, dictateButton) : null,
     make('div', { className: 'write' }, box, clearButton),
-    firstTry,
     make('h2', { className: 'wk' }, '3. Claude 첨삭 받기'),
     ...manualCorrection(),
     resultBox,
   );
   tab('lht');
   leaveScreen = leaveTo(() => {});
-  showFirstTry();
   drawClear();
   showResult();
 }
