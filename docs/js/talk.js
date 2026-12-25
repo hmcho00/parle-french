@@ -229,6 +229,14 @@ function talk(dialogue, index = 0, back = home) {
     }, 600);
   };
   box.onchange = memo.onchange = saveTexts;
+  // 쓰는 도중에 새로고침하거나, 앱을 닫거나, 다른 앱으로 가도 글이 남게 한다
+  const saveWhenHidden = () => document.hidden && saveTexts();
+  document.addEventListener('visibilitychange', saveWhenHidden);
+  window.addEventListener('pagehide', saveTexts);
+  cleanups.push(() => {
+    document.removeEventListener('visibilitychange', saveWhenHidden);
+    window.removeEventListener('pagehide', saveTexts);
+  });
   // 글 칸(area)과 그 오른쪽 아래의 ↻: 글을 모두 지운다. 지운 바로 뒤에는 ↩로 바뀌고, 누르면 되돌린다
   const withClear = (area, afterClick) => {
     let erased = '';
