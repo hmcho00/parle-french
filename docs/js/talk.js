@@ -224,38 +224,40 @@ function talk(dialogue, index = 0, back = home) {
     }, 600);
   };
   box.onchange = memo.onchange = saveTexts;
-  // 글 칸 오른쪽 아래의 ↻: 글을 모두 지운다. 지운 바로 뒤에는 ↩로 바뀌고, 누르면 되돌린다
-  let erased = null;
-  const clearButton = button(
-    '',
-    () => {
-      if (erased) {
-        box.value = erased;
-        erased = null;
-      } else {
-        erased = box.value;
-        box.value = '';
+  // 글 칸(area)과 그 오른쪽 아래의 ↻: 글을 모두 지운다. 지운 바로 뒤에는 ↩로 바뀌고, 누르면 되돌린다
+  const withClear = (area, afterClick) => {
+    let erased = '';
+    const clearButton = button(
+      '',
+      () => {
+        [area.value, erased] = [erased, area.value];
+        saveTexts();
+        draw();
+        afterClick?.();
+      },
+      { className: 'clear' },
+    );
+    const draw = () => {
+      if (area.value) {
+        erased = '';
       }
-      saveTexts();
-      drawClear();
-    },
-    { id: 'clear' },
-  );
-  const drawClear = () => {
-    if (box.value) {
-      erased = null;
-    }
-    clearButton.hidden = !box.value && !erased;
-    clearButton.textContent = erased ? '↩' : '↻';
-    clearButton.setAttribute('aria-label', erased ? '지운 글 되돌리기' : '글 모두 지우기');
+      clearButton.hidden = !area.value && !erased;
+      clearButton.textContent = erased ? '↩' : '↻';
+      clearButton.setAttribute('aria-label', erased ? '지운 글 되돌리기' : '글 모두 지우기');
+    };
+    area.addEventListener('input', draw);
+    draw();
+    return { field: make('div', { className: 'write' }, area, clearButton), draw };
   };
-  box.oninput = drawClear;
+  const writing = withClear(box);
+  // 첨삭받은 글을 지우거나 되돌리면 4번도 함께 바뀐다
+  const correcting = withClear(correctedBox, () => showResult());
   // 표현이나 단어를 누르면 글 상자에 들어간다
   const insert = (text) => {
     const typed = box.value.replace(/\s+$/, '');
     box.value = (typed ? typed + ' ' : '') + text.replace(/…\.?$/, ' ').replace(/ +$/, ' ');
     saveTexts();
-    drawClear();
+    writing.draw();
     msg('글 상자에 넣었어요: ' + text);
   };
   // 녹음은 질문마다 둘을 남긴다: a 처음 녹음, b 첨삭 후 녹음. 이 기기에만 저장하고, 다시 녹음하면 그 칸만 바뀐다
@@ -436,7 +438,7 @@ function talk(dialogue, index = 0, back = home) {
       },
       { id: 'copy' },
     );
-    return [make('div', { className: 'row' }, copy), correctedBox];
+    return [make('div', { className: 'row' }, copy), correcting.field];
   };
   const resultBox = make('div', { id: 'fixed' });
   // 4번 다시 말하기: 첨삭을 받은 뒤에만 나온다
@@ -596,7 +598,7 @@ function talk(dialogue, index = 0, back = home) {
       { className: 'sub' },
       '내 녹음을 들으며 말한 대로 적고, 틀린 곳을 직접 고쳐 보세요. 못 들은 곳은 다시 들어도 돼요.',
     ),
-    make('div', { className: 'write' }, box, clearButton),
+    writing.field,
     make('h2', { className: 'wk' }, '3. 첨삭받기'),
     make(
       'p',
@@ -608,6 +610,5 @@ function talk(dialogue, index = 0, back = home) {
   );
   tab('lht');
   leaveScreen = leaveTo(() => {});
-  drawClear();
   showResult();
 }
