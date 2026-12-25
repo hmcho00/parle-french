@@ -265,9 +265,11 @@ function schedule() {
   return days;
 }
 
-// 예: 1주차 2번째 대화
+// 챕터가 있으면 챕터 이름, 없으면 예: 1주차 2번째 대화
 const dialogueLabel = (dialogue) =>
-  `${weekNumber(dialogue) + 1}주차 ${weekGroups()[weekNumber(dialogue)].indexOf(dialogue) + 1}번째 대화`;
+  dialogue.chapter
+    ? chapterTitle(dialogue)
+    : `${weekNumber(dialogue) + 1}주차 ${weekGroups()[weekNumber(dialogue)].indexOf(dialogue) + 1}번째 대화`;
 
 // 대화 순서, 문장 순서로 줄 세우는 규칙
 const byOrder = (first, second) =>

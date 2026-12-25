@@ -12,10 +12,16 @@ function listen() {
   );
 }
 
-// 대화 하나를 전체 듣기 화면으로 보여 준다
-function lesson(dialogue, back) {
+// 대화 하나를 보여 준다.
+// 듣기·섀도잉 탭에서는 연습 단추까지, 오늘의 미션에서는 대화 내용만 나온다(문장을 누르면 그 문장은 들린다).
+// only: 들을 문장. all 전체, 0 막힘, 1 버벅, 2 술술(마지막으로 공부한 날의 평가)
+function lesson(dialogue, back, only = 'all') {
   discardRecording();
   stopSound();
+  const ratings = lastRatings();
+  const linesOf = (value) =>
+    dialogue.lines.filter(({ id }) => value === 'all' || ratings[id] === value);
+  const lines = linesOf(only);
   // 전체 듣기: 리스닝은 이어서, 섀도잉은 문장마다 따라 말할 시간을 두고 들려준다
   let runId = 0;
   let timer = 0;
@@ -36,7 +42,7 @@ function lesson(dialogue, back) {
       }
       draw(index);
       const startedAt = Date.now();
-      const sentence = dialogue.lines[index];
+      const sentence = lines[index];
       playSentence(sentence, {
         rate: speed,
         then: () => {
@@ -53,7 +59,7 @@ function lesson(dialogue, back) {
             count = 0;
             index++;
           }
-          if (index >= dialogue.lines.length) {
+          if (index >= lines.length) {
             timer = setTimeout(() => id === runId && stop(), shadowing ? wait : 0);
             return;
           }
@@ -70,7 +76,7 @@ function lesson(dialogue, back) {
       isPlaying ? '멈추기' : shadowing ? '섀도잉 시작' : '리스닝 시작',
     );
     status.textContent = isPlaying
-      ? `${speaking ? '따라 말하세요' : '듣는 중'} · ${index + 1} / ${dialogue.lines.length}`
+      ? `${speaking ? '따라 말하세요' : '듣는 중'} · ${index + 1} / ${lines.length}`
       : shadowing
         ? '한 문장씩 듣고 따라 말해요'
         : '처음부터 끝까지 이어서 들어요';
@@ -151,7 +157,7 @@ function lesson(dialogue, back) {
   const list = make(
     'ul',
     { className: 'lines' },
-    ...dialogue.lines.map((sentence) =>
+    ...lines.map((sentence) =>
       make(
         'li',
         {},
@@ -184,6 +190,27 @@ function lesson(dialogue, back) {
     ),
   );
   showText(textView);
+  // 평가별로 몇 문장인지 보여 주고, 고른 것만 듣는다. 아직 공부하지 않은 대화에는 나오지 않는다
+  const ratingPicker = make(
+    'div',
+    { className: 'seg eye', id: 'only', role: 'group', 'aria-label': '들을 문장' },
+    ...[
+      ['all', '전체'],
+      [0, '막힘'],
+      [1, '버벅'],
+      [2, '술술'],
+    ].map(([value, name]) =>
+      button(
+        `${name} ${linesOf(value).length}`,
+        () => {
+          stop();
+          lesson(dialogue, back, value);
+        },
+        { 'aria-pressed': String(value === only), disabled: !linesOf(value).length },
+      ),
+    ),
+  );
+  const isRated = dialogue.lines.some(({ id }) => id in ratings);
   const isListenTab = back === listen;
   const dialoguePicker = isListenTab
     ? make(
@@ -196,13 +223,16 @@ function lesson(dialogue, back) {
             listen();
           },
         },
-        ...pack.dialogues.map((item) =>
-          make(
-            'option',
-            { value: String(item.n), selected: item === dialogue },
-            `${item.n + 1}. ${item.t}${item === todayDialogue() ? ' (오늘)' : ''}`,
-          ),
-        ),
+        ...byChapter(pack.dialogues).flatMap(({ title, group }) => {
+          const options = group.map((item) =>
+            make(
+              'option',
+              { value: String(item.n), selected: item === dialogue },
+              dialogueName(item) + (item === todayDialogue() ? ' (오늘)' : ''),
+            ),
+          );
+          return title ? [make('optgroup', { label: title }, ...options)] : options;
+        }),
       )
     : null;
   show(
@@ -218,9 +248,20 @@ function lesson(dialogue, back) {
       : null,
     make('p', { className: 'sub' }, dialogueLabel(dialogue)),
     dialoguePicker || make('h1', {}, dialogue.t),
-    player,
+    isListenTab ? player : null,
+    isListenTab && isRated ? ratingPicker : null,
     viewPicker,
     list,
+    !isListenTab
+      ? button(
+          '듣기·섀도잉으로 연습',
+          () => {
+            listenDialogue = dialogue;
+            listen();
+          },
+          { id: 'toListen' },
+        )
+      : null,
     !isListenTab && TALK[dialogue.id]
       ? button(
           "Let's have a talk" + (doneQuestions(dialogue) ? ' ✓' : ''),
@@ -236,7 +277,7 @@ function lesson(dialogue, back) {
   tab(isListenTab ? 'ear' : 'mis');
   leaveScreen = stop;
   app.querySelectorAll('.lines button').forEach((btn, index) => {
-    const sentence = dialogue.lines[index];
+    const sentence = lines[index];
     btn.append(
       make('small', {}, sentence.w),
       make('b', { lang: languageCode }, sentence.fr),

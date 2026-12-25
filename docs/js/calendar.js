@@ -183,7 +183,7 @@ function planTable() {
             (arrows
               .map(
                 (arrow) =>
-                  `${dayText(monday, arrow.from, arrow.to)} 대화 ${arrow.dialogue.n + 1}${isDone(arrow.dialogue) ? ' 끝냄' : ''}`,
+                  `${dayText(monday, arrow.from, arrow.to)} 대화 ${dialogueNumber(arrow.dialogue)}${isDone(arrow.dialogue) ? ' 끝냄' : ''}`,
               )
               .join(', ') || (hasReview ? '복습' : '일정 없음')),
         },
@@ -230,7 +230,9 @@ function planTable() {
                         ? ' b'
                         : ''),
               },
-              (isDone(dialogue) ? '✓ ' : '') + (to - from > 1 ? '대화 ' : '') + (dialogue.n + 1),
+              (isDone(dialogue) ? '✓ ' : '') +
+                (to - from > 1 ? '대화 ' : '') +
+                dialogueNumber(dialogue),
             ),
             first + from,
             first + to,
@@ -300,7 +302,7 @@ function planTable() {
             'p',
             {},
             make('b', {}, dayText(selectedWeek, from, to)),
-            make('span', {}, `${isDone(dialogue) ? '✓ ' : ''}${dialogue.n + 1}. ${dialogue.t}`),
+            make('span', {}, `${isDone(dialogue) ? '✓ ' : ''}${dialogueName(dialogue)}`),
           ),
         ),
         hasReview

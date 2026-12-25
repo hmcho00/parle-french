@@ -132,6 +132,7 @@ function home() {
   ).length;
   const recent =
     isRestDay || dialogueToday || day === reviewDay(day) ? null : learnedInWeek(day).at(-1);
+  const hardCount = hardLines().length;
   // 미션 버튼 한 칸(오늘의 진도, 누적 복습)
   const missionCard = (id, smallTitle, title, note, remaining, onStart) => {
     const btn = button('', onStart, { id, disabled: !remaining });
@@ -159,12 +160,12 @@ function home() {
     }),
   );
   // 안 해도 되는 추가 연습 한 칸
-  const extraCard = (id, smallTitle, title, dialogue, onStart) => {
+  const extraCard = (id, smallTitle, title, note, onStart) => {
     const btn = button('', onStart, { id });
     btn.append(
       make('small', {}, smallTitle),
       make('strong', {}, title),
-      make('small', {}, `${dialogue.n + 1}. ${dialogue.t}`),
+      make('small', {}, note),
       make('span', {}, '시작하기'),
     );
     return make('div', { className: 'mis opt' }, btn);
@@ -271,7 +272,7 @@ function home() {
           'try',
           '시작하기 전에 (기록은 안 남아요)',
           '미리 해 보기',
-          pack.dialogues[0],
+          dialogueName(pack.dialogues[0]),
           startTrial,
         )
       : null,
@@ -279,7 +280,7 @@ function home() {
       ? missionCard(
           'new',
           '오늘의 진도 · ' + dialogueLabel(dialogueToday),
-          `${dialogueToday.n + 1}. ${dialogueToday.t}`,
+          dialogueName(dialogueToday),
           newCount
             ? newDialogue
               ? `새 문장 ${newCount}개`
@@ -307,15 +308,28 @@ function home() {
         )
       : null,
     recent
-      ? extraCard('ear2', '한 번 더 연습 (안 해도 돼요)', '섀도잉', recent, () => {
+      ? extraCard('ear2', '한 번 더 연습 (안 해도 돼요)', '섀도잉', dialogueName(recent), () => {
           listenDialogue = recent;
           shadowing = true;
           listen();
         })
       : null,
     recent && TALK[recent.id]
-      ? extraCard('lht2', '한 번 더 연습 (안 해도 돼요)', "Let's have a talk", recent, () =>
-          talk(recent, 0, home),
+      ? extraCard(
+          'lht2',
+          '한 번 더 연습 (안 해도 돼요)',
+          "Let's have a talk",
+          dialogueName(recent),
+          () => talk(recent, 0, home),
+        )
+      : null,
+    hardCount
+      ? extraCard(
+          'often',
+          '한 번 더 연습 (안 해도 돼요)',
+          '자주 틀리는 문장',
+          `막힘과 버벅이 많은 ${hardCount}문장`,
+          hardList,
         )
       : null,
     partsBox(),
@@ -327,7 +341,7 @@ function home() {
       { className: 'wk', id: 'all' },
       `전체 진도 · 대화 ${startedDialogues().length} / ${pack.dialogues.length}`,
     ),
-    ...weekList(progressRow),
+    ...dialogueList(progressRow),
     db && !uploaded
       ? button(
           '비공개로 올리기',
@@ -459,18 +473,20 @@ function restBox(day) {
   );
 }
 
-// 대화 목록을 주마다 접어서 보여 준다. 지금 주만 펼쳐 둔다
-function weekList(makeRow) {
-  const groups = weekGroups();
-  const nowIndex = Math.max(0, weekNumber(todayDialogue() || startedDialogues().at(-1)));
-  return groups.map((group, index) =>
+// 대화 목록을 챕터마다(챕터가 없으면 주마다) 접어서 보여 준다. 지금 공부하는 묶음만 펼쳐 둔다
+function dialogueList(makeRow) {
+  const now = todayDialogue() || startedDialogues().at(-1) || pack.dialogues[0];
+  const groups = pack.dialogues[0].chapter
+    ? byChapter(pack.dialogues).map(({ title, group }) => ({ title: title + ' ·', group }))
+    : weekGroups().map((group, index) => ({ title: `${index + 1}주차 · 배운 대화`, group }));
+  return groups.map(({ title, group }) =>
     make(
       'details',
-      { className: 'lim', open: index === nowIndex },
+      { className: 'lim', open: group.includes(now) },
       make(
         'summary',
         {},
-        `${index + 1}주차 · 배운 대화 ${group.filter((dialogue) => progress[dialogue.id]).length} / ${group.length}`,
+        `${title} ${group.filter((dialogue) => progress[dialogue.id]).length} / ${group.length}`,
       ),
       make('ul', { className: 'lines' }, ...group.map(makeRow)),
     ),
@@ -480,7 +496,7 @@ function weekList(makeRow) {
 // 대화 목록의 한 줄
 const dialogueRow = (dialogue, note, open) => {
   const row = button('', open);
-  row.append(make('strong', {}, `${dialogue.n + 1}. ${dialogue.t}`), make('small', {}, note));
+  row.append(make('strong', {}, dialogueName(dialogue)), make('small', {}, note));
   return make(
     'li',
     { className: progress[dialogue.id] ? 'had' : dialogue === todayDialogue() ? 'now' : '' },

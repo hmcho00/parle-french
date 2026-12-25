@@ -38,14 +38,74 @@ function showNextCard() {
   home();
 }
 
+// 자주 틀리는 문장을 보여 주는 화면. 첫 화면에서 연다
+function hardList() {
+  discardRecording();
+  stopSound();
+  msg('');
+  const hard = hardLines();
+  const countText = (item) =>
+    [item.missed && `막힘 ${item.missed}번`, item.slow && `버벅 ${item.slow}번`]
+      .filter(Boolean)
+      .join(' · ');
+  show(
+    make(
+      'div',
+      { className: 'top' },
+      make('h1', {}, '자주 틀리는 문장'),
+      button('첫 화면', home, { id: 'back' }),
+    ),
+    button('이것만 연습', () => practise(hard.map((item) => item.line)), {
+      id: 'practise',
+      className: 'main',
+    }),
+    make(
+      'p',
+      { className: 'sub' },
+      '연습해도 복습 날짜는 그대로예요. 복습에서 이틀 이어서 술술 하면 목록에서 빠져요.',
+    ),
+    make(
+      'div',
+      { className: 'panel', id: 'hard' },
+      ...hard.map((item) =>
+        make(
+          'div',
+          { className: 'then' },
+          make('b', {}, item.line.ko),
+          make('small', {}, countText(item)),
+        ),
+      ),
+    ),
+  );
+  tab('mis');
+  scrollTo(0, 0);
+}
+
+// 자주 틀리는 문장만 연습한다. 술술이 나온 문장은 빠지고, 막힘과 버벅은 맨 뒤로 가서 다시 나온다.
+// 연습이라서 복습 날짜와 학습 기록은 바꾸지 않는다
+function practise(lines, total = lines.length) {
+  if (!lines.length) {
+    home();
+    return msg('자주 틀리는 문장을 모두 술술 말했어요!');
+  }
+  const [line, ...others] = lines;
+  card({ line, state: progress[line.dialogue.id].c[line.id] }, null, {
+    left: lines.length,
+    total,
+    next: (rating) => practise(rating === 2 ? others : [...others, line], total),
+  });
+}
+
 // 학습 카드 한 장. 한국어를 보고 말하고, 녹음하고, 답을 확인하고, 막힘·버벅·술술을 고른다.
 // earlier: 이미 평가한 카드로 되돌아왔을 때만 있다. 평가하기 전 상태(was)와 고른 평가(rating)가 들어 있어서,
-// 평가를 바꾸면 그 전 상태에서 다시 계산한다
-function card({ line, state }, earlier) {
+// 평가를 바꾸면 그 전 상태에서 다시 계산한다.
+// practice: practise()에서 열었을 때만 있다. 남은 문장 수와, 평가한 뒤에 할 일(next)이 들어 있다
+function card({ line, state }, earlier, practice) {
   discardRecording();
   stopSound();
   looping = false;
-  currentPlace = line.id;
+  // 마이크를 허용하느라 페이지가 다시 열리면 이 카드로 돌아온다. 연습은 미션이 아니라서 돌아오지 않는다
+  currentPlace = practice ? null : line.id;
   // 지금 카드의 상태. 이 값들이 바뀌면 draw()가 버튼 글자와 색을 다시 그린다
   let alternating = false; // 번갈아 듣는 중
   let hearing = false; // 내 녹음을 듣는 중
@@ -57,12 +117,15 @@ function card({ line, state }, earlier) {
   const counts = make(
     'div',
     { className: 'count' },
-    ...[
-      ['새 문장', queued.unseen.length],
-      ['배우는 중', queued.learning.length],
-      ['복습', queued.review.length],
-    ].map(([label, btn]) => make('span', {}, label + ' ', make('b', {}, String(btn)))),
-    button('그만하기', home),
+    ...(practice
+      ? [['남은 문장', practice.left]]
+      : [
+          ['새 문장', queued.unseen.length],
+          ['배우는 중', queued.learning.length],
+          ['복습', queued.review.length],
+        ]
+    ).map(([label, btn]) => make('span', {}, label + ' ', make('b', {}, String(btn)))),
+    button('그만하기', practice ? hardList : home),
   );
   const answerButton = button(
     `답 보기 (${language.name})`,
@@ -198,6 +261,9 @@ function card({ line, state }, earlier) {
         );
       }
       msg('');
+      if (practice) {
+        return practice.next(rating);
+      }
       passedCards = passedCards.filter((entry) => entry.line !== line);
       if (earlier?.rating !== rating) {
         const saved = progress[line.dialogue.id];
@@ -223,7 +289,7 @@ function card({ line, state }, earlier) {
       returnedCards.push(earlier || { line });
       openCard(passedCards.pop());
     },
-    { id: 'prev', 'aria-label': '이전 카드', disabled: !passedCards.length },
+    { id: 'prev', 'aria-label': '이전 카드', disabled: !!practice || !passedCards.length },
   );
   const soonText = (nextOne) => whenText(nextOne, line.dialogue);
   const onRecording = (newMode) => {
@@ -267,7 +333,11 @@ function card({ line, state }, earlier) {
       btn.setAttribute('aria-pressed', rating === number);
       btn.replaceChildren(
         ['막힘', '버벅', '술술'][number],
-        make('small', {}, soonText(nextState(state, number))),
+        make(
+          'small',
+          {},
+          practice ? ['한 번 더', '한 번 더', '끝'][number] : soonText(nextState(state, number)),
+        ),
       );
     });
     nextButton.className = missing().length ? '' : 'main';
@@ -278,8 +348,12 @@ function card({ line, state }, earlier) {
     make(
       'p',
       { className: 'sub ttl' },
-      make('span', {}, `${line.dialogue.n + 1}. ${line.dialogue.t}`),
-      make('b', { id: 'number' }, cardNumber(line)),
+      make('span', {}, dialogueName(line.dialogue)),
+      make(
+        'b',
+        { id: 'number' },
+        practice ? `${practice.total - practice.left + 1}/${practice.total}` : cardNumber(line),
+      ),
     ),
     make(
       'div',
