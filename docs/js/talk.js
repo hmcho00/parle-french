@@ -101,7 +101,7 @@ function talkList() {
   const all = pack.dialogues.filter((dialogue) => TALK[dialogue.id]);
   const topButton = topDialogue && button('', () => talk(topDialogue, 0, talkList), { id: 'talk' });
   topButton?.append(
-    make('small', {}, `오늘의 주제 · ${topDialogue.n + 1}. ${topDialogue.t}`),
+    make('small', {}, `오늘의 주제 · ${dialogueName(topDialogue)}`),
     make('strong', { lang: languageCode }, TALK[topDialogue.id][0][0]),
     make('small', {}, TALK[topDialogue.id][0][1]),
     make('span', {}, doneQuestions(topDialogue) ? '이어서 연습하기' : '말해 보기'),
@@ -119,7 +119,7 @@ function talkList() {
       { className: 'wk', id: 'talks' },
       `전체 주제 · 질문 ${all.reduce((sum, dialogue) => sum + doneQuestions(dialogue), 0)} / ${all.reduce((sum, dialogue) => sum + TALK[dialogue.id].length, 0)}`,
     ),
-    ...weekList((dialogue) =>
+    ...dialogueList((dialogue) =>
       TALK[dialogue.id]
         ? dialogueRow(
             dialogue,

@@ -159,22 +159,25 @@ function stats() {
     make('p', { className: 'sub' }, '오래 기억은 복습 간격이 21일을 넘은 문장이에요.'),
     make('h2', { className: 'wk' }, '학습 잔디'),
     studyHeatmap(),
-    make('h2', { className: 'wk' }, '대화별 평가'),
+    make('h2', { className: 'wk' }, pack.dialogues[0].chapter ? '챕터별 평가' : '대화별 평가'),
     startedDialogues().length
       ? make(
           'div',
           { className: 'panel', id: 'each' },
-          ...startedDialogues().map((dialogue) =>
-            make(
-              'div',
-              { className: 'then' },
-              make('b', {}, `${dialogue.n + 1}. ${dialogue.t}`),
-              ratingBar(
-                dialogue.lines.map((sentence) => sentence.id),
-                ratings,
+          ...byChapter(startedDialogues()).flatMap(({ title, group }) => [
+            title ? make('h3', {}, title) : '',
+            ...group.map((dialogue) =>
+              make(
+                'div',
+                { className: 'then' },
+                make('b', {}, dialogueName(dialogue)),
+                ratingBar(
+                  dialogue.lines.map((sentence) => sentence.id),
+                  ratings,
+                ),
               ),
             ),
-          ),
+          ]),
         )
       : make('p', { className: 'sub' }, '첫 대화를 배우면 여기에 나와요.'),
     make('h2', { className: 'wk' }, '술술, 버벅, 막힘 변화'),

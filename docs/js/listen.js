@@ -223,13 +223,16 @@ function lesson(dialogue, back, only = 'all') {
             listen();
           },
         },
-        ...pack.dialogues.map((item) =>
-          make(
-            'option',
-            { value: String(item.n), selected: item === dialogue },
-            `${item.n + 1}. ${item.t}${item === todayDialogue() ? ' (오늘)' : ''}`,
-          ),
-        ),
+        ...byChapter(pack.dialogues).flatMap(({ title, group }) => {
+          const options = group.map((item) =>
+            make(
+              'option',
+              { value: String(item.n), selected: item === dialogue },
+              dialogueName(item) + (item === todayDialogue() ? ' (오늘)' : ''),
+            ),
+          );
+          return title ? [make('optgroup', { label: title }, ...options)] : options;
+        }),
       )
     : null;
   show(

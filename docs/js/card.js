@@ -348,7 +348,7 @@ function card({ line, state }, earlier, practice) {
     make(
       'p',
       { className: 'sub ttl' },
-      make('span', {}, `${line.dialogue.n + 1}. ${line.dialogue.t}`),
+      make('span', {}, dialogueName(line.dialogue)),
       make(
         'b',
         { id: 'number' },

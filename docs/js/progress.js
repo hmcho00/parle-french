@@ -7,6 +7,7 @@
 //             v: 복습 간격(일)   e: 쉬움 정도(클수록 간격이 빨리 늘어남)   t: 마지막으로 평가한 시각
 //   대화 파일의 문장: id 번호, w 말하는 사람, ko 한국어, fr 배우는 말(영어 파일에서도 이름은 fr), a 음성(없으면 기계 음성으로 읽는다)
 //   대화 파일의 대화에 part가 있으면 교재의 어느 파트인지다(language.js의 PARTS)
+//   대화 파일의 대화에 chapter(1), chapterName(챕터 이름), ref(책의 번호, 예: 1-3)가 있으면 책처럼 챕터로 묶어 보여 준다
 //   대화 파일의 대화에는 talk(토크 질문)와 words(참고 단어)가 들어 있을 수 있다. 없으면 talk-data.js의 것을 쓴다
 
 // 대화 파일(file)과 그중 지금 공부하는 대화들(dialogues). 파일을 고르기 전에는 null
@@ -55,6 +56,28 @@ const chooseDialogues = () => {
     dialogue.n = n;
   });
   listenDialogue = null;
+};
+
+// 화면에 보이는 대화 번호. 책의 번호가 있으면 그것, 없으면 순서
+const dialogueNumber = (dialogue) => dialogue.ref ?? String(dialogue.n + 1);
+
+// 화면에 보이는 대화 이름. 예: "1-1 MS · 제목"이나 "1. 제목"
+const dialogueName = (dialogue) =>
+  dialogue.ref
+    ? `${dialogue.ref} ${PARTS[dialogue.part]?.short ?? ''} · ${dialogue.t}`
+    : `${dialogueNumber(dialogue)}. ${dialogue.t}`;
+
+// 예: Chapter 1 · Introducing Yourself
+const chapterTitle = (dialogue) => `Chapter ${dialogue.chapter} · ${dialogue.chapterName}`;
+
+// 대화들을 챕터별로 묶는다. 챕터가 없는 파일이면 한 묶음이고 제목이 없다
+const byChapter = (dialogues) => {
+  const groups = new Map();
+  for (const dialogue of dialogues) {
+    const title = dialogue.chapter ? chapterTitle(dialogue) : '';
+    groups.set(title, [...(groups.get(title) ?? []), dialogue]);
+  }
+  return [...groups].map(([title, group]) => ({ title, group }));
 };
 
 // 카드: s 상태(0 새 문장, 1 배우는 중, 2 복습, 3 다시 배우는 중) k 단계 d 다음(1,3은 시각, 2는 날짜) v 간격(일) e 쉬움 정도 t 마지막으로 표시한 시각

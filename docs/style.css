@@ -92,4 +92,4 @@ select{width:100%;font:inherit;font-weight:600;min-height:48px;padding:8px 12px;
 .heat.key{display:flex;flex-wrap:wrap;gap:4px 12px;margin:0;font-size:13px;color:var(--sub)}.heat.key span{display:flex;align-items:center;gap:5px}.heat.key i{width:12px;height:12px;border-radius:3px;background:var(--c)}
 /* 자주 틀리는 문장 아래의 연습 버튼 */
 #practise{width:100%;margin-top:12px}
-#only{margin-bottom:10px}#toListen{margin-bottom:10px}
+#each h3{margin:14px 0 0;font-size:15px;color:var(--main)}#only{margin-bottom:10px}#toListen{margin-bottom:10px}

@@ -159,7 +159,6 @@ function home() {
       return btn;
     }),
   );
-  const nameOf = (dialogue) => `${dialogue.n + 1}. ${dialogue.t}`;
   // 안 해도 되는 추가 연습 한 칸
   const extraCard = (id, smallTitle, title, note, onStart) => {
     const btn = button('', onStart, { id });
@@ -273,7 +272,7 @@ function home() {
           'try',
           '시작하기 전에 (기록은 안 남아요)',
           '미리 해 보기',
-          nameOf(pack.dialogues[0]),
+          dialogueName(pack.dialogues[0]),
           startTrial,
         )
       : null,
@@ -281,7 +280,7 @@ function home() {
       ? missionCard(
           'new',
           '오늘의 진도 · ' + dialogueLabel(dialogueToday),
-          `${dialogueToday.n + 1}. ${dialogueToday.t}`,
+          dialogueName(dialogueToday),
           newCount
             ? newDialogue
               ? `새 문장 ${newCount}개`
@@ -309,15 +308,19 @@ function home() {
         )
       : null,
     recent
-      ? extraCard('ear2', '한 번 더 연습 (안 해도 돼요)', '섀도잉', nameOf(recent), () => {
+      ? extraCard('ear2', '한 번 더 연습 (안 해도 돼요)', '섀도잉', dialogueName(recent), () => {
           listenDialogue = recent;
           shadowing = true;
           listen();
         })
       : null,
     recent && TALK[recent.id]
-      ? extraCard('lht2', '한 번 더 연습 (안 해도 돼요)', "Let's have a talk", nameOf(recent), () =>
-          talk(recent, 0, home),
+      ? extraCard(
+          'lht2',
+          '한 번 더 연습 (안 해도 돼요)',
+          "Let's have a talk",
+          dialogueName(recent),
+          () => talk(recent, 0, home),
         )
       : null,
     hardCount
@@ -338,7 +341,7 @@ function home() {
       { className: 'wk', id: 'all' },
       `전체 진도 · 대화 ${startedDialogues().length} / ${pack.dialogues.length}`,
     ),
-    ...weekList(progressRow),
+    ...dialogueList(progressRow),
     db && !uploaded
       ? button(
           '비공개로 올리기',
@@ -470,18 +473,20 @@ function restBox(day) {
   );
 }
 
-// 대화 목록을 주마다 접어서 보여 준다. 지금 주만 펼쳐 둔다
-function weekList(makeRow) {
-  const groups = weekGroups();
-  const nowIndex = Math.max(0, weekNumber(todayDialogue() || startedDialogues().at(-1)));
-  return groups.map((group, index) =>
+// 대화 목록을 챕터마다(챕터가 없으면 주마다) 접어서 보여 준다. 지금 공부하는 묶음만 펼쳐 둔다
+function dialogueList(makeRow) {
+  const now = todayDialogue() || startedDialogues().at(-1) || pack.dialogues[0];
+  const groups = pack.dialogues[0].chapter
+    ? byChapter(pack.dialogues).map(({ title, group }) => ({ title: title + ' ·', group }))
+    : weekGroups().map((group, index) => ({ title: `${index + 1}주차 · 배운 대화`, group }));
+  return groups.map(({ title, group }) =>
     make(
       'details',
-      { className: 'lim', open: index === nowIndex },
+      { className: 'lim', open: group.includes(now) },
       make(
         'summary',
         {},
-        `${index + 1}주차 · 배운 대화 ${group.filter((dialogue) => progress[dialogue.id]).length} / ${group.length}`,
+        `${title} ${group.filter((dialogue) => progress[dialogue.id]).length} / ${group.length}`,
       ),
       make('ul', { className: 'lines' }, ...group.map(makeRow)),
     ),
@@ -491,7 +496,7 @@ function weekList(makeRow) {
 // 대화 목록의 한 줄
 const dialogueRow = (dialogue, note, open) => {
   const row = button('', open);
-  row.append(make('strong', {}, `${dialogue.n + 1}. ${dialogue.t}`), make('small', {}, note));
+  row.append(make('strong', {}, dialogueName(dialogue)), make('small', {}, note));
   return make(
     'li',
     { className: progress[dialogue.id] ? 'had' : dialogue === todayDialogue() ? 'now' : '' },
