@@ -178,13 +178,13 @@ function talk(dialogue, index = 0, back = home) {
       '첨삭받은 글을 여기에 붙여 넣으세요. 프랑스어 아래 줄에 한국어 뜻을 적으면 4번에서 한국어만 보고 말할 수 있어요.',
     value: correctedText(mine),
   });
-  // 4번에서 보고 말할 키워드. 직접 적는다. 예전 첨삭에 들어 있던 키워드는 처음에 채워 준다
-  const keywordText = (saved) =>
-    saved.keywords ??
+  // 4번에서 보고 말할 키워드. 직접 고치기 전에는 메모를 그대로 보여 준다. 예전 첨삭에 들어 있던 키워드가 있으면 그것이 먼저다
+  const oldKeywords = (saved) =>
     (saved.fixed || [])
       .map((item) => item.key)
       .filter(Boolean)
       .join('\n');
+  const keywordText = (saved) => saved.keywords ?? (oldKeywords(saved) || saved.memo || '');
   const keywordBox = make('textarea', {
     id: 'keywords',
     rows: 3,
@@ -207,13 +207,18 @@ function talk(dialogue, index = 0, back = home) {
     ) {
       return;
     }
-    myTalks[id] = { ...saved, text: typed, memo: typedMemo, keywords };
+    myTalks[id] = { ...saved, text: typed, memo: typedMemo };
+    // 새 첨삭을 넣으면 예전 키워드가 fixed에서 사라지므로 따로 남긴다
+    if (!sameKeywords || (!sameCorrection && oldKeywords(saved))) {
+      myTalks[id].keywords = keywords;
+    }
     if (!sameCorrection) {
       Object.assign(myTalks[id], { corrected, fixed: readCorrected(corrected) });
     }
+    keywordBox.value = keywordText(myTalks[id]);
     saveTalk(id);
   };
-  // 붙여 넣으면 바로 저장하고 4번을 보여 준다. 글자를 칠 때마다 저장하지 않게 잠깐 기다린다
+  // 붙여 넣으면 바로 저장하고 4번을 준비한다. 글자를 칠 때마다 저장하지 않게 잠깐 기다린다
   let correctedTimer = 0;
   correctedBox.onchange = keywordBox.onchange = saveTexts;
   correctedBox.oninput = () => {
@@ -258,6 +263,7 @@ function talk(dialogue, index = 0, back = home) {
     box.value = (typed ? typed + ' ' : '') + text.replace(/…\.?$/, ' ').replace(/ +$/, ' ');
     saveTexts();
     writing.draw();
+    openStep(2);
     msg('글 상자에 넣었어요: ' + text);
   };
   // 녹음은 질문마다 둘을 남긴다: a 처음 녹음, b 첨삭 후 녹음. 이 기기에만 저장하고, 다시 녹음하면 그 칸만 바뀐다
@@ -318,6 +324,26 @@ function talk(dialogue, index = 0, back = home) {
     },
     { id: 'cmp' },
   );
+  // 녹음을 듣는 버튼. 다시 누르면 멈춘다
+  const listenTo = (slot, id) =>
+    button(
+      '듣기',
+      () => {
+        comparing = 0;
+        askOverwrite('');
+        listening = listening === slot ? '' : slot;
+        listening
+          ? play(sounds[slot], {
+              then: () => {
+                listening = '';
+                draw();
+              },
+            })
+          : stopSound();
+        draw();
+      },
+      { id },
+    );
   for (const [slot, recordButtonId, listenId] of [
     ['a', 'rec', 'my'],
     ['b', 'rec2', 'my2'],
@@ -341,26 +367,11 @@ function talk(dialogue, index = 0, back = home) {
         },
         { id: recordButtonId },
       ),
-      button(
-        '듣기',
-        () => {
-          comparing = 0;
-          askOverwrite('');
-          listening = listening === slot ? '' : slot;
-          listening
-            ? play(sounds[slot], {
-                then: () => {
-                  listening = '';
-                  draw();
-                },
-              })
-            : stopSound();
-          draw();
-        },
-        { id: listenId },
-      ),
+      listenTo(slot, listenId),
     ];
   }
+  // 2번에서도 1번 녹음을 들으며 적을 수 있게 같은 버튼을 하나 더 둔다
+  const listenWhileWriting = listenTo('a', 'my-write');
   const draw = () => {
     const busy = mode === 'live' || mode === 'wait';
     for (const slot in buttons) {
@@ -376,16 +387,74 @@ function talk(dialogue, index = 0, back = home) {
               : '녹음';
       recordButton.disabled = mode === 'wait' || (busy && !isMine);
       recordButton.className = isMine && mode === 'live' ? 'rec' : '';
-      listenButton.disabled = !sounds[slot] || busy;
-      listenButton.textContent = listening === slot ? '멈추기' : '듣기';
-      listenButton.className = listening === slot ? 'on' : '';
+      for (const btn of slot === 'a' ? [listenButton, listenWhileWriting] : [listenButton]) {
+        btn.disabled = !sounds[slot] || busy;
+        btn.textContent = listening === slot ? '멈추기' : '듣기';
+        btn.className = listening === slot ? 'on' : '';
+      }
     }
+    drawSteps();
     compareButton.disabled = !sounds.a || !sounds.b || busy;
     compareButton.textContent = comparing
       ? (comparing === 1 ? '1번 녹음' : '4번 녹음') + ' (멈추기)'
       : '비교해서 듣기';
     compareButton.className = comparing ? 'main' : '';
   };
+  // 네 단계는 한 번에 하나만 펼친다. 4번을 할 때 첨삭받은 프랑스어가 보이지 않게 하려는 것이기도 하다
+  let currentStep = 1;
+  const steps = {};
+  const isStepDone = (number) =>
+    ({
+      1: !!sounds.a,
+      2: !!box.value.trim(),
+      3: !!myTalks[id]?.fixed?.length,
+      4: !!sounds.b,
+    })[number];
+  const drawSteps = () => {
+    for (const [key, { part, heading, title, body }] of Object.entries(steps)) {
+      const number = +key;
+      heading.textContent = `${number}. ${title}${isStepDone(number) ? ' ✓' : ''}`;
+      heading.setAttribute('aria-expanded', number === currentStep);
+      body.hidden = number !== currentStep;
+      // 4번은 첨삭을 받은 뒤에만 할 수 있다
+      part.hidden = number === 4 && !isStepDone(3);
+    }
+    myText.textContent = box.value.trim() || '(2번에서 쓴 글이 여기에 나와요)';
+    toStep4.hidden = !isStepDone(3);
+  };
+  // 단계를 펼친다. 녹음이나 소리는 멈추고, 펼친 단계의 제목이 화면 위에 오게 한다
+  function openStep(number) {
+    if (mode === 'wait') {
+      return; // 마이크를 켜는 중
+    }
+    if (mode === 'live') {
+      stopRecording();
+    }
+    saveTexts();
+    stopSound();
+    comparing = 0;
+    listening = '';
+    msg('');
+    currentStep = number;
+    if (number > 2) {
+      hints.forEach((hint) => (hint.open = false));
+    }
+    showResult();
+    draw();
+    steps[number].part.scrollIntoView({ block: 'start' });
+  }
+  const step = (number, title, ...children) => {
+    const heading = button('', () => openStep(number));
+    const body = make('div', {}, ...children);
+    const part = make('section', { className: 'step' }, make('h2', {}, heading), body);
+    steps[number] = { part, heading, title, body };
+    return part;
+  };
+  const nextButton = (number, label) =>
+    button(label, () => openStep(number), { className: 'main next' });
+  const toStep4 = nextButton(4, '다음: 다시 말해 보기');
+  // 3번에서 첨삭받은 글과 비교할 내 글
+  const myText = make('p', { id: 'compare', lang: 'fr' });
   const onRecording = (newMode) => {
     mode = newMode;
     if (newMode === 'done') {
@@ -401,7 +470,6 @@ function talk(dialogue, index = 0, back = home) {
     }
     draw();
   };
-  onRecording('idle');
   for (const slot in buttons) {
     deviceStore('readonly', (store) => store.get('rec:' + id + ':' + slot))
       .then((item) => {
@@ -417,7 +485,7 @@ function talk(dialogue, index = 0, back = home) {
     () => clearTimeout(correctedTimer),
     () => Object.values(sounds).forEach((url) => URL.revokeObjectURL(url)),
   );
-  // 3번 첨삭: 원어민이나 AI가 고쳐 준 글을 그대로 붙여 넣는다. 버튼은 AI에 보낼 부탁 글을 복사한다. 위의 내 글과 직접 비교한다
+  // 3번 첨삭: 원어민이나 AI가 고쳐 준 글을 그대로 붙여 넣는다. 버튼은 AI에 보낼 부탁 글을 복사한다. 내 글과 직접 비교한다
   const manualCorrection = () => {
     const copy = button(
       'AI에게 부탁할 글 복사하기',
@@ -441,8 +509,9 @@ function talk(dialogue, index = 0, back = home) {
     return [make('div', { className: 'row' }, copy), correcting.field];
   };
   const resultBox = make('div', { id: 'fixed' });
-  // 4번 다시 말하기: 첨삭을 받은 뒤에만 나온다
+  // 4번 다시 말하기의 내용. 첨삭받은 글이 바뀌면 다시 그린다
   function showResult() {
+    drawSteps();
     const saved = myTalks[id];
     if (!saved?.fixed?.length) {
       return resultBox.replaceChildren();
@@ -515,11 +584,10 @@ function talk(dialogue, index = 0, back = home) {
     }
     drawHints();
     resultBox.replaceChildren(
-      make('h2', {}, '4. 다시 말해 보기 (달달)'),
       make(
         'p',
         { className: 'sub' },
-        '처음에는 한국어 전체를 보고, 익숙해지면 내가 적은 키워드만 보고 프랑스어로 다시 녹음해요. 막히면 한국어 줄을 누르거나 위의 첨삭받은 글을 보세요. 똑같지 않아도 돼요.',
+        '처음에는 한국어 전체를 보고, 익숙해지면 내가 적은 키워드만 보고 프랑스어로 다시 녹음해요. 막히면 한국어 줄을 누르거나 3번을 눌러 첨삭받은 글을 보세요. 똑같지 않아도 돼요.',
       ),
       hintPicker,
       text,
@@ -529,7 +597,39 @@ function talk(dialogue, index = 0, back = home) {
       make('div', { className: 'row' }, compareButton),
     );
   }
-  // 화면에 나오는 순서: 질문, 시작 표현, 단어, 메모, 1 녹음, 2 고치기, 3 첨삭, 4 다시 말하기
+  // 시작 표현과 참고 단어. 3번부터는 접는다
+  const hints = [
+    make(
+      'details',
+      { className: 'lim', open: !mine.text },
+      make('summary', {}, '이렇게 시작해 보세요 (누르면 2번 글에 들어가요)'),
+      make(
+        'div',
+        { className: 'put' },
+        ...starters.map((starter) => {
+          const [french, meaning] = starter.split('|');
+          const btn = button('', () => insert(french));
+          btn.append(make('b', { lang: 'fr' }, french), make('small', {}, meaning));
+          return btn;
+        }),
+      ),
+    ),
+    make(
+      'details',
+      { className: 'lim' },
+      make('summary', {}, '참고 단어'),
+      make(
+        'div',
+        { className: 'put two' },
+        ...WORDS[dialogue.id].map(([french, meaning]) => {
+          const btn = button('', () => insert(french));
+          btn.append(make('b', { lang: 'fr' }, french), make('small', {}, meaning));
+          return btn;
+        }),
+      ),
+    ),
+  ];
+  // 화면에 나오는 순서: 질문, 시작 표현, 단어, 1 메모와 녹음, 2 고치기, 3 첨삭, 4 다시 말하기
   show(
     button('돌아가기', leaveTo(back), { id: 'home' }),
     make('p', { className: 'sub' }, "Let's have a talk · 안 해도 진도는 넘어가요"),
@@ -557,58 +657,49 @@ function talk(dialogue, index = 0, back = home) {
         make('small', {}, korean),
       ),
     ),
-    make(
-      'details',
-      { className: 'lim', open: !mine.text },
-      make('summary', {}, '이렇게 시작해 보세요 (누르면 아래 글에 들어가요)'),
+    ...hints,
+    step(
+      1,
+      '말하고 녹음하기',
+      make('h3', {}, '메모'),
+      memo,
+      make('p', { className: 'sub' }, '틀려도 괜찮아요. 한 문장도, 세 문장도 좋아요.'),
+      make('div', { className: 'row one' }, ...buttons.a),
+      warnings.a,
+      nextButton(2, '다음: 들으며 적기'),
+    ),
+    step(
+      2,
+      '들으며 적고 스스로 고치기',
       make(
-        'div',
-        { className: 'put' },
-        ...starters.map((starter) => {
-          const [french, meaning] = starter.split('|');
-          const btn = button('', () => insert(french));
-          btn.append(make('b', { lang: 'fr' }, french), make('small', {}, meaning));
-          return btn;
-        }),
+        'p',
+        { className: 'sub' },
+        '내 녹음을 들으며 말한 대로 적고, 틀린 곳을 직접 고쳐 보세요. 못 들은 곳은 다시 들어도 돼요.',
       ),
+      make('div', { className: 'row' }, listenWhileWriting),
+      writing.field,
+      nextButton(3, '다음: 첨삭받기'),
     ),
-    make(
-      'details',
-      { className: 'lim' },
-      make('summary', {}, '참고 단어'),
+    step(
+      3,
+      '첨삭받기',
       make(
-        'div',
-        { className: 'put two' },
-        ...WORDS[dialogue.id].map(([french, meaning]) => {
-          const btn = button('', () => insert(french));
-          btn.append(make('b', { lang: 'fr' }, french), make('small', {}, meaning));
-          return btn;
-        }),
+        'p',
+        { className: 'sub' },
+        '원어민이나 AI에게 첨삭받은 자연스러운 버전을 붙여 넣고, 내 글과 비교해 보세요.',
       ),
+      make('h3', {}, '내 글'),
+      myText,
+      make('h3', {}, '첨삭받은 글'),
+      ...manualCorrection(),
+      toStep4,
     ),
-    make('h2', {}, '메모'),
-    memo,
-    make('h2', {}, '1. 말하고 녹음하기'),
-    make('p', { className: 'sub' }, '틀려도 괜찮아요. 한 문장도, 세 문장도 좋아요.'),
-    make('div', { className: 'row one' }, ...buttons.a),
-    warnings.a,
-    make('h2', { className: 'wk' }, '2. 들으며 적고 스스로 고치기'),
-    make(
-      'p',
-      { className: 'sub' },
-      '내 녹음을 들으며 말한 대로 적고, 틀린 곳을 직접 고쳐 보세요. 못 들은 곳은 다시 들어도 돼요.',
-    ),
-    writing.field,
-    make('h2', { className: 'wk' }, '3. 첨삭받기'),
-    make(
-      'p',
-      { className: 'sub' },
-      '원어민이나 AI에게 첨삭받은 자연스러운 버전을 붙여 넣고, 위의 내 글과 비교해 보세요.',
-    ),
-    ...manualCorrection(),
-    resultBox,
+    step(4, '다시 말해 보기 (달달)', resultBox),
   );
   tab('lht');
   leaveScreen = leaveTo(() => {});
+  // 하던 단계부터 펼친다
+  currentStep = isStepDone(3) ? 4 : isStepDone(2) ? 3 : 1;
   showResult();
+  draw();
 }

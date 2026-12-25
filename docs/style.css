@@ -79,3 +79,5 @@ select{width:100%;font:inherit;font-weight:600;min-height:48px;padding:8px 12px;
 /* 글 칸 오른쪽 아래의 지우기 버튼 */
 .write{position:relative}.write textarea{display:block;padding-bottom:52px;resize:none;field-sizing:content;min-height:170px}.clear{position:absolute;right:6px;bottom:6px;width:44px;height:44px;min-height:0;padding:0;border:0;border-radius:50%;background:var(--btn);font-size:22px;line-height:1}
 .hol>small,.day.hol b,.pd.hol{color:light-dark(#a3211c,#ffb0a9)}.pd.t.hol{color:#fff}.hols:empty{display:none}#rest .row button{padding:4px;min-height:44px}#rest label{display:block;margin:12px 0 4px}
+/* 토크의 네 단계. 하나만 펼치고 나머지는 제목 한 줄로 접는다. 제목이 위쪽 탭에 가리지 않게 여백을 둔다 */
+.step{border-top:1px solid var(--line);scroll-margin-top:72px}.step>h2{margin:0;font-size:inherit}.step>h2 button{width:100%;padding:14px 0;border:0;background:none;color:var(--sub);text-align:left;font-size:17px}.step>h2 button[aria-expanded=true]{color:var(--ink);font-size:20px}.step>div{padding-bottom:20px}.step h3{margin:14px 0 6px;font-size:15px;color:var(--sub)}.step .next{width:100%;margin-top:14px}#compare{margin:0;padding:12px 16px;border-left:4px solid var(--line);white-space:pre-wrap}
