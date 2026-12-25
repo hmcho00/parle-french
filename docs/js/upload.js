@@ -39,9 +39,12 @@ const checkUploaded = async () => {
 async function upload(file) {
   const text = JSON.stringify({
     app: file.app,
+    lang: file.lang,
     dialogues: file.dialogues.map((dialogue) => ({
       id: dialogue.id,
       t: dialogue.t,
+      talk: dialogue.talk,
+      words: dialogue.words,
       lines: dialogue.lines.map(({ id, w, ko, fr, a }) => ({ id, w, ko, fr, a })),
     })),
   });
@@ -120,10 +123,14 @@ function fileButton(label, className) {
       if (file?.app === 'fr-talk-progress') {
         return importProgress(file);
       }
+      const other = file?.app === 'fr-talk' && LANGUAGES[fileLanguage(file)];
+      if (other && other !== language) {
+        return msg(`${other.name} 대화 파일이에요. 먼저 배우는 말을 ${other.name}로 바꿔 주세요.`);
+      }
       if (!isDialogueFile(file)) {
         throw 0;
       }
-      await deviceStore('readwrite', (store) => store.put(file, 'pack')).then(
+      await deviceStore('readwrite', (store) => store.put(file, language.prefix + 'pack')).then(
         () => msg(''),
         () => msg('이 브라우저가 파일을 저장하지 못했어요. 다음에 열 때 다시 골라 주세요.'),
       );
@@ -135,7 +142,7 @@ function fileButton(label, className) {
         );
       }
     } catch {
-      msg('대화 파일이 아니에요. ‘프랑스어_대화파일.json’을 골라 주세요.');
+      msg(`대화 파일이 아니에요. ‘${language.file}’을 골라 주세요.`);
     }
   };
   return make('label', { className: 'file ' + className }, label, input);
@@ -144,6 +151,7 @@ function fileButton(label, className) {
 // 연결이 안 되면 온라인에 파일이 있는지 알 수 없으니, 파일을 고르라고 하지 않는다
 function showWaiting() {
   show(
+    languagePicker(),
     make('h1', {}, '연결을 기다리고 있어요'),
     make(
       'p',
@@ -160,13 +168,14 @@ function showWaiting() {
 // 대화 파일이 없을 때 나오는 첫 화면
 function showFilePicker() {
   show(
+    languagePicker(),
     make('h1', {}, '대화 파일을 골라 주세요'),
     make(
       'p',
       {},
       '대본과 원어민 음성이 든 파일이에요. 한 번만 고르면 나만 볼 수 있는 이 앱의 비공개 저장소에 올라가고, 다음부터는 어느 기기에서든 파일 없이 열려요.',
     ),
-    make('p', { className: 'sub' }, '파일 이름: 프랑스어_대화파일.json'),
+    make('p', { className: 'sub' }, '파일 이름: ' + language.file),
     fileButton(db ? '파일 골라서 비공개로 올리기' : '파일 고르기', 'main'),
   );
 }

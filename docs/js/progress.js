@@ -5,15 +5,20 @@
 //   문장 상태의 s: 0 새 문장, 1 배우는 중, 2 복습, 3 다시 배우는 중
 //             k: 배우는 단계(0은 1분, 1은 10분)   d: 다음에 나올 때(s가 1이나 3이면 시각, 2면 날짜)
 //             v: 복습 간격(일)   e: 쉬움 정도(클수록 간격이 빨리 늘어남)   t: 마지막으로 평가한 시각
-//   대화 파일의 문장: id 번호, w 말하는 사람, ko 한국어, fr 프랑스어, a 음성
+//   대화 파일의 문장: id 번호, w 말하는 사람, ko 한국어, fr 배우는 말(영어 파일에서도 이름은 fr), a 음성
+//   대화 파일의 대화에는 talk(토크 질문)와 words(참고 단어)가 들어 있을 수 있다. 없으면 talk-data.js의 것을 쓴다
 
 // 대화 파일. 대본과 음성이 모두 들어 있고, 고르기 전에는 null
 let pack = null;
 
-// 고른 파일이 진짜 대화 파일인지 확인한다
+// 어느 말의 대화 파일인지. 처음에 만든 프랑스어 파일에는 적혀 있지 않다
+const fileLanguage = (file) => file.lang ?? 'fr';
+
+// 고른 파일이 지금 배우는 말의 진짜 대화 파일인지 확인한다
 const isDialogueFile = (file) =>
   file &&
   file.app === 'fr-talk' &&
+  fileLanguage(file) === languageCode &&
   Array.isArray(file.dialogues) &&
   file.dialogues.length &&
   file.dialogues.every(
@@ -28,6 +33,10 @@ const setPack = (file) => {
   pack = file;
   file.dialogues.forEach((dialogue, n) => {
     dialogue.n = n;
+    if (dialogue.talk) {
+      TALK[dialogue.id] = dialogue.talk;
+      WORDS[dialogue.id] = dialogue.words ?? [];
+    }
     dialogue.lines.forEach((sentence, i) => {
       sentence.dialogue = dialogue;
       sentence.index = i;
@@ -48,7 +57,7 @@ let db = null;
 let saveQueue = Promise.resolve();
 
 // 이 기기에 진도를 저장할 때 쓰는 이름
-const PROGRESS_KEY = 'fr-talk-progress';
+const PROGRESS_KEY = deviceKey('progress');
 let lastError = ''; // 마지막으로 연결하지 못한 이유
 
 // 두 진도를 합친다. 문장마다 더 나중에 한 것이 남는다
@@ -101,10 +110,10 @@ async function loadProgress() {
     }
   } catch {}
   try {
-    mergeSettings(JSON.parse(localStorage.getItem('fr-talk-limit')));
+    mergeSettings(JSON.parse(localStorage.getItem(deviceKey('limit'))));
   } catch {}
   try {
-    mergeRecords(JSON.parse(localStorage.getItem('fr-talk-log')));
+    mergeRecords(JSON.parse(localStorage.getItem(deviceKey('log'))));
   } catch {}
   if (!window.cloud?.use) {
     return;
@@ -153,7 +162,8 @@ function retryConnect(store) {
 }
 
 // 온라인 진도를 읽어 이 기기 것과 합치고, 이 기기에만 있던 것은 온라인으로 보낸다
-async function connect(store) {
+async function connect(cloudStore) {
+  const store = languageStore(cloudStore);
   const snapshot = await Promise.race([
     store.collection('cards').get(),
     new Promise((_, reject) => setTimeout(reject, 1e4)),
@@ -250,7 +260,7 @@ const recordsOfMonth = (id) =>
 const keepRecords = () => {
   if (!trial) {
     try {
-      localStorage.setItem('fr-talk-log', JSON.stringify({ days: records }));
+      localStorage.setItem(deviceKey('log'), JSON.stringify({ days: records }));
     } catch {}
   }
 };

@@ -169,7 +169,7 @@ function lesson(dialogue, back) {
     ...choices(
       [
         ['ko', '한글만'],
-        ['fr', '프랑스어만'],
+        ['fr', language.name + '만'],
         ['all', '둘 다'],
       ],
       textView,
@@ -235,7 +235,7 @@ function lesson(dialogue, back) {
     const sentence = dialogue.lines[index];
     btn.append(
       make('small', {}, sentence.w),
-      make('b', { lang: 'fr' }, sentence.fr),
+      make('b', { lang: languageCode }, sentence.fr),
       make('span', {}, sentence.ko),
     );
     const item = progress[dialogue.id] && allCards().find((entry) => entry.line === sentence);

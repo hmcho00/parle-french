@@ -109,8 +109,8 @@ const today = (time = Date.now()) => {
   return Math.round(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / DAY);
 };
 
-// 공부를 시작하는 날. 자바스크립트는 달을 0부터 세어서 11이 12월이다
-const START_DAY = Date.UTC(2026, 11, 28) / DAY;
+// 공부를 시작하는 날. 말마다 다르다(language.js)
+const START_DAY = language.start / DAY;
 
 // 요일을 숫자로: 월 0, 화 1, … 일 6
 const weekday = (day) => (day + 3) % 7;

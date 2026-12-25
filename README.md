@@ -1,6 +1,6 @@
 # parle-french: 매일 프랑스어 대화
 
-혼자 쓰려고 만든 프랑스어 따라 말하기 웹앱입니다. 일주일에 대화 한 개에서 세 개까지 외우고, 지난 대화는 간격 반복으로 복습합니다.
+혼자 쓰려고 만든 따라 말하기 웹앱입니다. 프랑스어로 시작했고, 영어도 고를 수 있습니다. 일주일에 대화 한 개에서 세 개까지 외우고, 지난 대화는 간격 반복으로 복습합니다.
 
 - **기획, 기능 결정, 사용해 보고 고칠 점 찾기:** 저장소 주인
 - **코드 작성:** Claude (Claude Code)
@@ -10,6 +10,7 @@
 화면은 오늘의 미션, 듣기·섀도잉, 토크, 진도 평가 네 탭으로 나뉩니다.
 
 - **오늘의 미션:** 공부하는 날마다 새 대화와 복습을 앱이 정해 줍니다. 오늘 할 문장 수와 어림한 시간이 맨 위에 나옵니다. 일주일에 대화 1개(월), 2개(월·수), 3개(월·화·목) 중에서 고를 수 있습니다. 쉬는 요일과 공휴일에 쉴지는 직접 고르고, 처음에는 토·일만 쉽니다. 금요일에 쉬면 한 주 복습은 그 주의 마지막 공부하는 날로 옮겨집니다. 공휴일(프랑스, 한국)은 기기의 시간대로 나라를 정해 달력에 표시합니다. 달성 여부가 주간 표시와 달력에 남습니다. 계획표 달력에서 어떤 대화를 언제부터 언제까지 배우는지 화살표로 볼 수 있습니다.
+- **배우는 말 고르기:** 첫 화면 맨 위에서 프랑스어와 영어를 바꿉니다. 대화 파일, 진도, 달력, 설정을 말마다 따로 저장합니다(온라인 문서 이름이 `fr-`나 `en-`으로 시작). 프랑스어는 파랑, 영어는 보라라서 지금 무엇을 하는지 바로 보입니다. 영어는 처음에 일주일에 대화 1개(화), 하루 복습 15문장이고, 복습이 한도보다 많이 밀리면 새 대화를 잠시 멈춥니다.
 - **말하기 카드:** 오른쪽 위에 4/6처럼 몇 번째 문장인지 보입니다. 한국어를 보고 말한 뒤 프랑스어와 원어민 음성을 확인합니다. 답을 볼 때 소리가 바로 나게 할지 켜고 끌 수 있고, 꺼도 문장을 누르면 들립니다. 속도 x0.5, x0.7, x1.0, x1.25, x1.5와 무한 반복이 있습니다. 녹음하고 막힘, 버벅, 술술을 골라야 다음으로 넘어갑니다. 이전 카드로 돌아가 평가를 바꿀 수 있습니다.
 - **녹음:** 내 녹음과 원본을 번갈아 듣습니다. 카드 녹음은 저장하지 않습니다. 토크에서는 질문마다 첨삭 전과 후의 녹음을 이 기기에만 남겨 비교해 들을 수 있습니다.
 - **적고 고치기:** 토크에서 내 녹음을 들으며 말한 프랑스어를 직접 적고 고칩니다. 글 칸의 ↻로 지우고 다시 쓸 수 있습니다.
@@ -32,12 +33,13 @@
 화면에서 본 것을 코드에서 찾아보는 순서입니다. 파일마다 맨 위에 무엇을 하는 파일인지 한국어로 적혀 있습니다.
 
 1. [`docs/app.js`](docs/app.js): 시작점이자 목차. 어떤 파일이 있는지 적혀 있습니다.
-2. [`docs/js/base.js`](docs/js/base.js): 버튼 만들기, 화면 바꾸기, 날짜 계산. 다른 파일이 모두 이 도구를 씁니다.
-3. [`docs/js/stats.js`](docs/js/stats.js): 진도 평가 탭. 짧아서 화면 하나를 어떻게 그리는지 보기 좋습니다.
-4. [`docs/js/schedule.js`](docs/js/schedule.js): 앵키 규칙과 오늘 할 것 정하기. `nextState`가 막힘, 버벅, 술술에 따라 다음 날짜를 계산합니다.
-5. [`docs/js/card.js`](docs/js/card.js): 학습 카드. 버튼을 만들고, 누르면 상태를 바꾸고, `draw()`로 다시 그립니다.
-6. [`docs/js/sound.js`](docs/js/sound.js): 소리 듣기와 녹음.
-7. 나머지: [`home.js`](docs/js/home.js) 첫 화면, [`calendar.js`](docs/js/calendar.js) 달력과 계획표, [`holidays.js`](docs/js/holidays.js) 공휴일, [`listen.js`](docs/js/listen.js) 듣기, [`talk.js`](docs/js/talk.js) 토크, [`talk-data.js`](docs/js/talk-data.js) 토크 질문, [`progress.js`](docs/js/progress.js) 진도 저장, [`upload.js`](docs/js/upload.js) 대화 파일, [`start.js`](docs/js/start.js) 앱 켜기.
+2. [`docs/js/language.js`](docs/js/language.js): 프랑스어와 영어의 다른 점을 모아 둔 곳.
+3. [`docs/js/base.js`](docs/js/base.js): 버튼 만들기, 화면 바꾸기, 날짜 계산. 다른 파일이 모두 이 도구를 씁니다.
+4. [`docs/js/stats.js`](docs/js/stats.js): 진도 평가 탭. 짧아서 화면 하나를 어떻게 그리는지 보기 좋습니다.
+5. [`docs/js/schedule.js`](docs/js/schedule.js): 앵키 규칙과 오늘 할 것 정하기. `nextState`가 막힘, 버벅, 술술에 따라 다음 날짜를 계산합니다.
+6. [`docs/js/card.js`](docs/js/card.js): 학습 카드. 버튼을 만들고, 누르면 상태를 바꾸고, `draw()`로 다시 그립니다.
+7. [`docs/js/sound.js`](docs/js/sound.js): 소리 듣기와 녹음.
+8. 나머지: [`home.js`](docs/js/home.js) 첫 화면, [`calendar.js`](docs/js/calendar.js) 달력과 계획표, [`holidays.js`](docs/js/holidays.js) 공휴일, [`listen.js`](docs/js/listen.js) 듣기, [`talk.js`](docs/js/talk.js) 토크, [`talk-data.js`](docs/js/talk-data.js) 토크 질문, [`progress.js`](docs/js/progress.js) 진도 저장, [`upload.js`](docs/js/upload.js) 대화 파일, [`start.js`](docs/js/start.js) 앱 켜기.
 
 화면의 색과 크기는 `docs/style.css`, 로그인과 온라인 저장은 `src/cloud.js`에 있습니다. `docs/cloud.js`는 `npm run build`가 자동으로 만든 파일이라 읽지 않아도 됩니다. 접근 규칙은 `firestore.rules`에 있습니다.
 

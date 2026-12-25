@@ -98,7 +98,7 @@ const stopSound = () => {
   audio.pause();
 };
 
-// 고친 글은 원어민 음성이 없어서 기기에 든 프랑스어 음성으로 읽는다
+// 고친 글은 원어민 음성이 없어서 기기에 든 기계 음성으로 읽는다
 const readAloud = (text, onEnd) => {
   stopSound();
   if (!window.speechSynthesis) {
@@ -106,12 +106,12 @@ const readAloud = (text, onEnd) => {
     return msg('이 브라우저에는 읽어 주는 음성이 없어요.');
   }
   const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = 'fr-FR';
+  utterance.lang = language.voice;
   utterance.onend = utterance.onerror = () => onEnd?.();
   utterance.rate = speed;
   const voice = speechSynthesis
     .getVoices()
-    .find((item) => item.lang.replace('_', '-').startsWith('fr-FR'));
+    .find((item) => item.lang.replace('_', '-').startsWith(language.voice));
   if (voice) {
     utterance.voice = voice;
   }
@@ -206,7 +206,7 @@ const discardRecording = () => {
 };
 
 // 마이크를 처음 허용하면 페이지가 새로 열린다. 하던 카드로 돌아오도록 표시해 둔다
-const PLACE_KEY = 'fr-talk-back';
+const PLACE_KEY = deviceKey('back');
 
 // 지금 보고 있는 카드나 토크 질문
 let currentPlace = null;

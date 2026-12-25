@@ -4,7 +4,7 @@
 async function startApp() {
   // 이 기기에 저장된 대화 파일과 진도를 함께 읽는다
   let [file] = await Promise.all([
-    deviceStore('readonly', (store) => store.get('pack')).catch(() => null),
+    deviceStore('readonly', (store) => store.get(language.prefix + 'pack')).catch(() => null),
     loadProgress(),
   ]);
   // 대화 파일이 이 기기에 없으면 비공개 저장소에서 내려받는다
@@ -16,7 +16,9 @@ async function startApp() {
   if (!isDialogueFile(file) && info) {
     try {
       file = await download(info);
-      deviceStore('readwrite', (store) => store.put(file, 'pack')).catch(() => {});
+      deviceStore('readwrite', (store) => store.put(file, language.prefix + 'pack')).catch(
+        () => {},
+      );
     } catch (error) {
       lastError = error?.code || 'download';
       msg('');

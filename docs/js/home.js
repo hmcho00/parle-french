@@ -218,6 +218,7 @@ function home() {
   const holidays = holidayList(sunday, sunday + 7);
   // 위에서 만든 조각을 화면에 나오는 순서대로 놓는다
   show(
+    languagePicker(),
     make('p', { className: 'sub', id: 'now' }, clockText()),
     make(
       'div',
@@ -236,6 +237,13 @@ function home() {
           newCount,
           reviewCount,
           reviewedCount,
+        )
+      : null,
+    !isRestDay && hasNewOn(day) && isHoldingNew()
+      ? make(
+          'p',
+          { className: 'sub', id: 'hold' },
+          '복습이 밀려서 새 대화는 잠시 쉬어요. 복습을 끝내면 다시 나와요.',
         )
       : null,
     weekStrip,
