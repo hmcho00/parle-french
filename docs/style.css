@@ -16,6 +16,8 @@ button:focus-visible,.file:focus-within{outline:3px solid var(--edge);outline-of
 .ko small{display:block;color:var(--sub);font-size:14px;font-weight:500;margin-bottom:8px}
 .ans{border:0;border-top:2px dashed var(--line);border-radius:0;background:none;min-height:120px;padding:18px;font-weight:500;color:var(--sub)}
 .ans b{display:block;color:var(--fr);font-size:22px;line-height:1.4;margin-bottom:10px}
+/* 답 볼 때 소리 켜기, 끄기: 답보다 눈에 띄지 않게 상자 맨 아래에 작게 */
+.auto{border:0;border-radius:0;background:none;min-height:44px;padding:0 12px 6px;font-size:14px;font-weight:500;color:var(--sub)}
 .rec{background:#d92d34;color:#fff;border-color:transparent}
 .on{outline:3px solid var(--edge)}
 .g small{display:block;font-weight:500;font-size:13px;color:var(--sub)}
