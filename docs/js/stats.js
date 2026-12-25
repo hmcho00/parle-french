@@ -147,6 +147,43 @@ function ratingBar(cardIds, ratings) {
   );
 }
 
+// 자주 틀리는 문장 목록과, 그 문장만 연습하는 버튼
+function hardBox() {
+  const hard = hardLines();
+  if (!hard.length) {
+    return make('p', { className: 'sub' }, '막힘이나 버벅을 두 번 이상 고른 문장이 여기에 모여요.');
+  }
+  const countText = (item) =>
+    [item.missed && `막힘 ${item.missed}번`, item.slow && `버벅 ${item.slow}번`]
+      .filter(Boolean)
+      .join(' · ');
+  return make(
+    'div',
+    { id: 'hard' },
+    make(
+      'div',
+      { className: 'panel' },
+      ...hard.map((item) =>
+        make(
+          'div',
+          { className: 'then' },
+          make('b', {}, item.line.ko),
+          make('small', {}, countText(item)),
+        ),
+      ),
+    ),
+    button('이것만 연습', () => practise(hard.map((item) => item.line)), {
+      id: 'practise',
+      className: 'main',
+    }),
+    make(
+      'p',
+      { className: 'sub' },
+      '연습해도 복습 날짜는 그대로예요. 이틀 이어서 술술 하면 목록에서 빠져요.',
+    ),
+  );
+}
+
 // 진도 평가 화면을 그린다
 function stats() {
   discardRecording();
@@ -186,6 +223,8 @@ function stats() {
       ].map(([label, b]) => make('div', {}, make('b', {}, b), label)),
     ),
     make('p', { className: 'sub' }, '오래 기억은 복습 간격이 21일을 넘은 문장이에요.'),
+    make('h2', { className: 'wk' }, '자주 틀리는 문장'),
+    hardBox(),
     make('h2', { className: 'wk' }, '최근 7일 동안 말한 문장'),
     weekChart(),
     make('h2', { className: 'wk' }, '학습 잔디'),

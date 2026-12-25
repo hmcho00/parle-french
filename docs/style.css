@@ -91,3 +91,5 @@ select{width:100%;font:inherit;font-weight:600;min-height:48px;padding:8px 12px;
 .heat.grid{display:grid;grid-template-columns:18px;grid-auto-columns:minmax(15px,32px);gap:3px;overflow-x:auto;padding:3px}.heat small{font-size:11px;line-height:16px;color:var(--sub);white-space:nowrap}.heat .weekday{align-self:center}
 .heat button{width:100%;min-height:0;aspect-ratio:1;padding:0;border:0;border-radius:4px;background:var(--c);opacity:1}.heat .rest{background:none}.heat .later{background:none;box-shadow:inset 0 0 0 1px var(--line)}.heat .today{box-shadow:0 0 0 2px var(--edge)}.heat [aria-pressed=true]{box-shadow:0 0 0 2px var(--ink)}
 .heat.key{display:flex;flex-wrap:wrap;gap:4px 12px;margin:0;font-size:13px;color:var(--sub)}.heat.key span{display:flex;align-items:center;gap:5px}.heat.key i{width:12px;height:12px;border-radius:3px;background:var(--c)}
+/* 자주 틀리는 문장 아래의 연습 버튼 */
+#practise{width:100%;margin-top:12px}
