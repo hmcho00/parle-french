@@ -195,7 +195,7 @@ function card({ line, state }, earlier) {
         const was = earlier ? state : (saved.c[line.id] ?? state);
         saved.c[line.id] = nextState(was, rating);
         saveProgress(line.dialogue.id);
-        recordRating(line.id, rating);
+        recordRating(line.id, rating, earlier?.rating);
         passedCards.push({ line, was, rating });
       } else {
         passedCards.push(earlier);

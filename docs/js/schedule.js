@@ -95,11 +95,38 @@ const allCards = () =>
     })),
   );
 
-// 일주일에 대화 1개에서 3개. 새 대화를 배우는 요일(월=0)이고, 빠진 날이 있으면 다음 평일에 이어서 배운다
+// 일주일에 대화 1개에서 3개. 새 대화를 배우는 요일(월=0)이고, 쉬거나 빠진 날이 있으면 다음 공부하는 날에 이어서 배운다
 const LEARN_DAYS = { 1: [0], 2: [0, 2], 3: [0, 1, 3] };
 
-// 공부하는 날인지(시작일 뒤의 평일)
-const studyDay = (day) => !!trial || (day >= START_DAY && weekday(day) < 5);
+// 쉬는 날 설정이 바뀐 기록. from 그날부터, days 쉬는 요일(월=0), hol 공휴일에도 쉴지, c 나라('auto'는 지금 있는 나라).
+// 설정을 바꿔도 지난날의 달성과 미완료는 그대로 두려고 한 줄씩 더한다
+let restPlan = [{ from: 0, days: [5, 6], hol: false, c: 'auto' }];
+
+// 그날에 맞는 쉬는 날 설정
+const restRule = (day) => restPlan.findLast((rule) => rule.from <= day) || restPlan[0];
+
+// 그날의 공휴일 이름. 쉬는 날로 고르지 않아도 달력에는 나온다
+const holidayName = (day) => holidayOf(day, holidayCountry(restRule(day).c));
+
+// 쉬는 날인지
+const isRest = (day) => {
+  const rule = restRule(day);
+  return rule.days.includes(weekday(day)) || (rule.hol && !!holidayName(day));
+};
+
+// 공부하는 날인지(시작일 뒤의 쉬지 않는 날)
+const studyDay = (day) => !!trial || (day >= START_DAY && !isRest(day));
+
+// 그 주에 마지막으로 공부하는 날. 이날 한 주 동안 배운 대화를 모아서 복습한다. 일주일을 모두 쉬면 -1
+const reviewDay = (day) => {
+  const monday = mondayOf(day);
+  for (let date = monday + 6; date >= monday; date--) {
+    if (!isRest(date)) {
+      return date;
+    }
+  }
+  return -1;
+};
 
 // 그 날이 쉬는 날이면 다음 공부하는 날
 const nextStudy = (day) => {
@@ -109,7 +136,7 @@ const nextStudy = (day) => {
   return day;
 };
 
-// 다 못 외운 대화는 다음 평일에 그날의 대화로 이어진다
+// 다 못 외운 대화는 다음 공부하는 날에 그날의 대화로 이어진다
 const notFinished = (dialogue) =>
   dialogue.lines.some((sentence) => (progress[dialogue.id].c[sentence.id]?.s ?? 0) < 2);
 
@@ -168,18 +195,18 @@ const hasNewOn = (day) =>
 const newDialogueToday = () =>
   hasNewOn(today()) && !pack.dialogues.some(isTodayDialogue) ? nextNewDialogue() : null;
 
-// 금요일에는 이번 주 대화를 모두 복습한다. 일주일에 3개면 수요일에도 한다. 배운 다음 날 복습은 앵키 날짜로 나온다
+// 한 주의 마지막 공부하는 날(보통 금요일)에는 이번 주 대화를 모두 복습한다. 일주일에 3개면 수요일에도 한다. 배운 다음 날 복습은 앵키 날짜로 나온다
 const isWeekReview = (dialogue, day) => {
   const lastDay = learnDay(dialogue);
   return (
     studyDay(day) &&
     lastDay < day &&
     mondayOf(lastDay) === mondayOf(day) &&
-    (weekday(day) === 4 || (paceOfWeek(day) === 3 && weekday(day) === 2))
+    (day === reviewDay(day) || (paceOfWeek(day) === 3 && weekday(day) === 2))
   );
 };
 
-// 다음에 나오는 날. 주말에 걸리면 월요일로 미룬다
+// 다음에 나오는 날. 쉬는 날에 걸리면 다음 공부하는 날로 미룬다
 const nextReviewDay = (dialogue, due) => {
   const now = today();
   for (let day = now + 1; day < due && mondayOf(day) === mondayOf(now); day++) {
@@ -258,6 +285,15 @@ let mission = null;
 // 설정을 마지막으로 바꾼 시각
 let settingsTime = 0;
 
+// 저장된 쉬는 날 설정이 맞는 모양인지. 공부하는 요일이 하루는 있어야 다음 공부하는 날을 찾을 수 있다
+const isRestPlan = (rules) =>
+  Array.isArray(rules) &&
+  rules.length > 0 &&
+  rules.every(
+    (rule) =>
+      Number.isInteger(rule?.from) && Array.isArray(rule.days) && new Set(rule.days).size < 7,
+  );
+
 // 다른 기기의 설정이 더 나중 것이면 그것을 쓴다
 const mergeSettings = (settings) => {
   if (settings && LIMITS.includes(settings.limit) && settings.t > settingsTime) {
@@ -265,6 +301,9 @@ const mergeSettings = (settings) => {
     settingsTime = settings.t;
     if (Array.isArray(settings.plan) && settings.plan[0]?.n === 0) {
       plan = settings.plan.map((change) => [change.n, change.p]);
+    }
+    if (isRestPlan(settings.rest)) {
+      restPlan = settings.rest;
     }
   }
 };
@@ -276,6 +315,7 @@ const saveSettings = (count) => {
   const settings = {
     limit: reviewLimit,
     plan: plan.map(([n, p]) => ({ n, p })),
+    rest: restPlan,
     t: settingsTime,
   };
   try {
@@ -287,6 +327,18 @@ const saveSettings = (count) => {
       .catch(() => msg('설정을 온라인에 저장하지 못했어요. 이 기기에는 저장됐어요.'));
   }
 };
+
+// 쉬는 날을 오늘부터 바꾼다. change 예: { days: [5, 6] }
+function setRest(change) {
+  const day = today();
+  const { days, hol, c } = { ...restRule(day), ...change };
+  if (new Set(days).size > 6) {
+    return msg('공부하는 요일이 하루는 있어야 해요.');
+  }
+  msg('');
+  restPlan = [...restPlan.filter((rule) => rule.from < day), { from: day, days, hol, c }];
+  saveSettings(reviewLimit);
+}
 
 // 이미 시작한 주는 그대로 두고, 그다음 묶음부터 새 속도로 바꾼다
 function setPace(count) {

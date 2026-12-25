@@ -131,7 +131,7 @@ function home() {
     (item) => item.state.s === 2 && nextReviewDay(item.line.dialogue, item.state.d) === nextDay,
   ).length;
   const recent =
-    isRestDay || dialogueToday || weekday(day) === 4 ? null : learnedInWeek(day).at(-1);
+    isRestDay || dialogueToday || day === reviewDay(day) ? null : learnedInWeek(day).at(-1);
   // 미션 버튼 한 칸(오늘의 진도, 누적 복습)
   const missionCard = (id, smallTitle, title, note, remaining, onStart) => {
     const btn = button('', onStart, { id, disabled: !remaining });
@@ -185,10 +185,11 @@ function home() {
       'div',
       { className: 'row' },
       ...[
-        [1, '1개', '월 새 대화'],
-        [2, '2개', '월·수 새 대화'],
-        [3, '3개', '월·화·목 새 대화'],
-      ].map(([number, title, note]) => {
+        [1, '1개'],
+        [2, '2개'],
+        [3, '3개'],
+      ].map(([number, title]) => {
+        const note = newDayNames(number) + ' 새 대화';
         const btn = button(
           title,
           () => {
@@ -206,7 +207,7 @@ function home() {
         return btn;
       }),
     ),
-    make('p', { className: 'sub' }, '나머지 평일에는 복습하고, 주말은 쉬어요.'),
+    make('p', { className: 'sub' }, '나머지 공부하는 날에는 복습해요.'),
   );
   const limitBox = make(
     'details',
@@ -214,6 +215,7 @@ function home() {
     make('summary', {}, '하루 복습 한도: ' + (reviewLimit ? reviewLimit + '문장' : '전부')),
     limitButtons,
   );
+  const holidays = holidayList(sunday, sunday + 7);
   // 위에서 만든 조각을 화면에 나오는 순서대로 놓는다
   show(
     make('p', { className: 'sub', id: 'now' }, clockText()),
@@ -237,6 +239,7 @@ function home() {
         )
       : null,
     weekStrip,
+    holidays && make('p', { className: 'sub hols' }, '공휴일 ' + holidays),
     make(
       'div',
       { className: 'top', id: 'next' },
@@ -309,6 +312,7 @@ function home() {
       : null,
     limitBox,
     paceBox,
+    restBox(day),
     make(
       'h2',
       { className: 'wk', id: 'all' },
@@ -331,6 +335,81 @@ function home() {
     fileButton(db ? '대화 파일 바꾸기 (비공개로 올라가요)' : '대화 파일 바꾸기', 'quiet'),
   );
   tab('mis');
+}
+
+// 쉬는 요일을 빼고, 일주일에 number개를 배울 때 새 대화가 나오는 요일. 예: 월·수
+const newDayNames = (number) => {
+  const { days } = restRule(today());
+  const learnOn = [];
+  for (let slot = 0; slot < 7; slot++) {
+    if (
+      !days.includes(slot) &&
+      learnOn.length < LEARN_DAYS[number].filter((at) => at <= slot).length
+    ) {
+      learnOn.push(slot);
+    }
+  }
+  return learnOn.map((slot) => '월화수목금토일'[slot]).join('·');
+};
+
+// 쉬는 날을 고르는 곳: 요일, 공휴일, 나라
+function restBox(day) {
+  const { days, hol, c } = restRule(day);
+  const change = (value) => {
+    setRest(value);
+    const text = document.getElementById('msg').textContent;
+    home();
+    msg(text);
+    document.getElementById('rest').open = true;
+  };
+  const toggle = (text, on, onclick) => {
+    const btn = button(text, onclick, { 'aria-pressed': String(on) });
+    btn.classList.toggle('on', on);
+    return btn;
+  };
+  const here = countryHere();
+  const countries = [
+    ['auto', `지금 있는 나라 (${here ? COUNTRIES[here].name : '공휴일 정보 없음'})`],
+    ...Object.entries(COUNTRIES).map(([code, { name }]) => [code, name]),
+  ];
+  const picker = make(
+    'select',
+    { id: 'country', onchange: () => change({ c: countries[picker.selectedIndex][0] }) },
+    ...countries.map(([code, name]) => make('option', { selected: code === c }, name)),
+  );
+  const names = [...'월화수목금토일'].filter((_, slot) => days.includes(slot)).join('·');
+  return make(
+    'details',
+    { className: 'lim', id: 'rest' },
+    make(
+      'summary',
+      {},
+      '쉬는 날: ' + ([names, hol && '공휴일'].filter(Boolean).join(', ') || '없음'),
+    ),
+    make(
+      'div',
+      { className: 'row', role: 'group', 'aria-label': '쉬는 요일' },
+      ...[...'월화수목금토일'].map((name, slot) =>
+        toggle(name, days.includes(slot), () =>
+          change({
+            days: days.includes(slot) ? days.filter((at) => at !== slot) : [...days, slot].sort(),
+          }),
+        ),
+      ),
+    ),
+    make(
+      'div',
+      { className: 'row' },
+      toggle('공휴일에도 쉬기', hol, () => change({ hol: !hol })),
+    ),
+    make('label', { className: 'sub', htmlFor: 'country' }, '공휴일을 볼 나라'),
+    picker,
+    make(
+      'p',
+      { className: 'sub' },
+      '오늘부터 적용되고 지난 기록은 그대로예요. 공휴일은 쉬지 않아도 달력에 나와요.',
+    ),
+  );
 }
 
 // 대화 목록을 주마다 접어서 보여 준다. 지금 주만 펼쳐 둔다
