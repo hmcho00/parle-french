@@ -117,7 +117,6 @@ function planTable() {
   const mondays = Object.keys(dialoguesByWeek)
     .map(Number)
     .sort((first, second) => first - second);
-  const sundayOf = (date) => date - ((weekday(date) + 1) % 7);
   const thisWeek = sundayOf(day) + 1;
   const monthStart = (date) => {
     const at = new Date(date * DAY);
@@ -236,7 +235,7 @@ function planTable() {
                   'pa' +
                   (isDone(dialogue)
                     ? ' ok'
-                    : first > currentWeek
+                    : sundayOf(first + from) + 1 > currentWeek
                       ? ' f'
                       : dialogue.n % 2
                         ? ' b'

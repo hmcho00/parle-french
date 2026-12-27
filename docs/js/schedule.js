@@ -121,20 +121,17 @@ const startDay = () => START_MONDAY + LEARN_DAYS[plan[0][1]][0];
 // 공부하는 날인지(시작일 뒤의 쉬지 않는 날)
 const studyDay = (day) => !!trial || (day >= startDay() && !isRest(day));
 
-// 그 주의 to번째 요일(월=0)까지에서 마지막으로 공부하는 날. 모두 쉬면 -1
-const lastStudyDay = (day, to = 6) => {
+// 한 주 동안 배운 대화를 모아서 복습하는 날: 토요일까지에서 마지막으로 공부하는 날(보통 금요일).
+// 일요일은 다음 한 주의 첫날이라 여기에 넣지 않는다. 월~토를 모두 쉬면 -1
+const reviewDay = (day) => {
   const monday = mondayOf(day);
-  for (let date = monday + to; date >= monday; date--) {
+  for (let date = monday + 5; date >= monday; date--) {
     if (!isRest(date)) {
       return date;
     }
   }
   return -1;
 };
-
-// 한 주 동안 배운 대화를 모아서 복습하는 날: 그 주에 마지막으로 공부하는 날(보통 금요일).
-// 일요일에도 새 대화를 배울 수 있는 말(영어)은 토요일까지에서 찾는다
-const reviewDay = (day) => lastStudyDay(day, LEARN_DAYS[3].includes(SUNDAY) ? SUNDAY - 1 : SUNDAY);
 
 // 그 날이 쉬는 날이면 다음 공부하는 날
 const nextStudy = (day) => {
@@ -215,7 +212,7 @@ const isWeekReview = (dialogue, day) => {
   return (
     studyDay(day) &&
     lastDay < day &&
-    mondayOf(lastDay) === mondayOf(day) &&
+    sundayOf(lastDay) === sundayOf(day) &&
     (day === reviewDay(day) || (paceOfWeek(day) === 3 && weekday(day) === 2))
   );
 };
@@ -223,7 +220,7 @@ const isWeekReview = (dialogue, day) => {
 // 다음에 나오는 날. 쉬는 날에 걸리면 다음 공부하는 날로 미룬다
 const nextReviewDay = (dialogue, due) => {
   const now = today();
-  for (let day = now + 1; day < due && mondayOf(day) === mondayOf(now); day++) {
+  for (let day = now + 1; day < due && sundayOf(day) === sundayOf(now); day++) {
     if (isWeekReview(dialogue, day)) {
       return day;
     }

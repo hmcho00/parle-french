@@ -14,7 +14,6 @@ const heatLevel = (day) => {
 // 학습 잔디: 공부를 시작한 주부터 계획이 끝나는 주까지 하루에 한 칸. 세로는 요일, 가로는 주
 function studyHeatmap() {
   const day = today();
-  const sundayOf = (date) => mondayOf(date + 1) - 1;
   const first = sundayOf(Math.min(startDay(), ...Object.keys(records).map(Number)));
   const last = sundayOf(Math.max(day, ...schedule().values())) + 6;
   const detail = make('p', { className: 'sub', id: 'heat-day', role: 'status' });

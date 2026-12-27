@@ -118,11 +118,17 @@ const weekday = (day) => (day + 3) % 7;
 // 그 날이 있는 주의 월요일
 const mondayOf = (day) => day - weekday(day);
 
-// 날짜를 글로 바꾸는 함수들. dateText 2026-12-28, shortDate 12/28, weekText 12/28 ~ 1/1(그 주에 마지막으로 공부하는 날까지), dateName 12월 28일 월요일
+// 화면에서 한 주는 일요일에 시작한다. 그 날이 있는 주의 일요일
+const sundayOf = (day) => mondayOf(day + 1) - 1;
+
+// 날짜를 글로 바꾸는 함수들. dateText 2026-12-28, shortDate 12/28, weekText 12/28 ~ 1/1(그 주에 처음과 마지막으로 공부하는 날), dateName 12월 28일 월요일
 const dateText = (day) => new Date(day * DAY).toISOString().slice(0, 10);
 const shortDate = (day) => `${+dateText(day).slice(5, 7)}/${+dateText(day).slice(8)}`;
-const weekText = (monday) =>
-  `${shortDate(monday)} ~ ${shortDate(Math.max(monday, lastStudyDay(monday)))}`;
+const weekText = (day) => {
+  const sunday = sundayOf(day);
+  const first = isRest(sunday) ? sunday + 1 : sunday;
+  return `${shortDate(first)} ~ ${shortDate(Math.max(first, reviewDay(sunday + 1)))}`;
+};
 
 const dateName = (day) =>
   `${+dateText(day).slice(5, 7)}월 ${+dateText(day).slice(8)}일 ${'월화수목금토일'[weekday(day)]}요일`;
