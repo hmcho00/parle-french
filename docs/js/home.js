@@ -116,7 +116,7 @@ function home() {
   }
   const hasReview = reviewCount || reviewedToday();
   const hasGoals = !!dialogueToday || !!hasReview;
-  const sunday = day - new Date(day * DAY).getUTCDay();
+  const sunday = sundayOf(day);
   const weekStrip = button('', calendar, {
     id: 'cal',
     className: 'week',
@@ -131,7 +131,9 @@ function home() {
     (item) => item.state.s === 2 && nextReviewDay(item.line.dialogue, item.state.d) === nextDay,
   ).length;
   const recent =
-    isRestDay || dialogueToday || day === reviewDay(day) ? null : learnedInWeek(day).at(-1);
+    isRestDay || dialogueToday || day === reviewDay(day)
+      ? null
+      : startedDialogues().findLast((dialogue) => sundayOf(learnDay(dialogue)) === sunday);
   const hardCount = hardLines().length;
   // 미션 버튼 한 칸(오늘의 진도, 누적 복습)
   const missionCard = (id, smallTitle, title, note, remaining, onStart) => {
@@ -256,7 +258,7 @@ function home() {
         'p',
         {},
         !isRestDay && newCount + reviewCount
-          ? `이번 주 ${weekText(mondayOf(day))}`
+          ? `이번 주 ${weekText(day)}`
           : day < startDay()
             ? `${dateName(startDay())}에 시작해요`
             : `다음은 ${dateName(nextDay)}` +
@@ -374,7 +376,10 @@ const newDayNames = (number) => {
       learnOn.push(slot);
     }
   }
-  return learnOn.map((slot) => '월화수목금토일'[slot]).join('·');
+  // 화면의 한 주는 일요일부터라서 일요일을 맨 앞에 쓴다. 예: 일·화·목
+  return [...'일월화수목금토']
+    .filter((name) => learnOn.includes('월화수목금토일'.indexOf(name)))
+    .join('·');
 };
 
 // 켜고 끄는 버튼. 켜져 있으면 색이 찬다
