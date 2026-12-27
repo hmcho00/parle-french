@@ -122,7 +122,7 @@ const mondayOf = (day) => day - weekday(day);
 const dateText = (day) => new Date(day * DAY).toISOString().slice(0, 10);
 const shortDate = (day) => `${+dateText(day).slice(5, 7)}/${+dateText(day).slice(8)}`;
 const weekText = (monday) =>
-  `${shortDate(monday)} ~ ${shortDate(Math.max(monday, reviewDay(monday)))}`;
+  `${shortDate(monday)} ~ ${shortDate(Math.max(monday, lastStudyDay(monday)))}`;
 
 const dateName = (day) =>
   `${+dateText(day).slice(5, 7)}월 ${+dateText(day).slice(8)}일 ${'월화수목금토일'[weekday(day)]}요일`;

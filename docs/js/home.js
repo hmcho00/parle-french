@@ -362,7 +362,9 @@ function home() {
 
 // 쉬는 요일을 빼고, 일주일에 number개를 배울 때 새 대화가 나오는 요일. 예: 월·수
 const newDayNames = (number) => {
-  const { days } = restRule(today());
+  // 다른 개수를 고르면 일요일도 그에 맞게 바뀌므로(restOnSunday) 바뀐 뒤의 요일을 보여 준다
+  const picksSunday = number !== plan.at(-1)[1] && LEARN_DAYS[number].includes(SUNDAY);
+  const days = restRule(today()).days.filter((slot) => !(picksSunday && slot === SUNDAY));
   const learnOn = [];
   for (let slot = 0; slot < 7; slot++) {
     if (
