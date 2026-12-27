@@ -3,6 +3,17 @@
 // 듣기·섀도잉 탭: 오늘 대화가 먼저 나오고, 다른 대화로 바꿀 수 있다. 진도에는 영향이 없다
 let listenDialogue = null;
 let textView = 'ko'; // 앱을 열면 늘 한글만 보인다
+let shuffled = false; // 문장을 섞어서 들려줄지. 앱을 열면 늘 대화 순서대로다
+
+// 목록을 무작위로 섞는다: 뒤에서부터 한 칸씩, 그 앞의 아무 칸과 자리를 바꾼다
+const shuffle = (list) => {
+  const result = [...list];
+  for (let last = result.length - 1; last > 0; last--) {
+    const other = Math.floor(Math.random() * (last + 1));
+    [result[last], result[other]] = [result[other], result[last]];
+  }
+  return result;
+};
 
 // 듣기 탭을 연다
 function listen() {
@@ -21,7 +32,8 @@ function lesson(dialogue, back, only = 'all') {
   const ratings = lastRatings();
   const linesOf = (value) =>
     dialogue.lines.filter(({ id }) => value === 'all' || ratings[id] === value);
-  const lines = linesOf(only);
+  const isListenTab = back === listen;
+  const lines = shuffled && isListenTab ? shuffle(linesOf(only)) : linesOf(only);
   // 전체 듣기: 리스닝은 이어서, 섀도잉은 문장마다 따라 말할 시간을 두고 들려준다
   let runId = 0;
   let timer = 0;
@@ -79,7 +91,9 @@ function lesson(dialogue, back, only = 'all') {
       ? `${speaking ? '따라 말하세요' : '듣는 중'} · ${index + 1} / ${lines.length}`
       : shadowing
         ? '한 문장씩 듣고 따라 말해요'
-        : '처음부터 끝까지 이어서 들어요';
+        : shuffled && isListenTab
+          ? '섞은 순서로 이어서 들어요'
+          : '처음부터 끝까지 이어서 들어요';
     status.classList.toggle('say', !!speaking);
     playButton.dataset.on = isPlaying ? 1 : '';
     app
@@ -211,7 +225,12 @@ function lesson(dialogue, back, only = 'all') {
     ),
   );
   const isRated = dialogue.lines.some(({ id }) => id in ratings);
-  const isListenTab = back === listen;
+  const shuffleButton = toggle('섞기', shuffled, () => {
+    stop();
+    shuffled = !shuffled;
+    lesson(dialogue, back, only);
+  });
+  shuffleButton.id = 'shuffle';
   const dialoguePicker = isListenTab
     ? make(
         'select',
@@ -250,7 +269,7 @@ function lesson(dialogue, back, only = 'all') {
     dialoguePicker || make('h1', {}, dialogue.t),
     isListenTab ? player : null,
     isListenTab && isRated ? ratingPicker : null,
-    viewPicker,
+    isListenTab ? make('div', { className: 'spd' }, viewPicker, shuffleButton) : viewPicker,
     list,
     !isListenTab
       ? button(

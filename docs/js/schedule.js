@@ -401,14 +401,35 @@ const isTodayCard = (item) => isTodayDialogue(item.line.dialogue);
 const reviewedToday = () =>
   allCards().filter((item) => !isTodayCard(item) && today(item.state.t) === today()).length;
 
-// 오늘 복습할 문장들. 앵키 날짜가 된 것이 앞에 온다
-const dueCards = () =>
-  allCards()
+// 오늘 복습할 문장들. 앵키 날짜가 된 것이 앞에 온다. 한도에 걸리면 뒤의 것이 다음으로 밀린다
+const dueCards = () => {
+  const order = hardFirst();
+  return allCards()
     .filter((item) => !isTodayCard(item) && item.state.s === 2 && isDue(item))
     .sort(
-      (item, other) =>
-        (other.state.d <= today()) - (item.state.d <= today()) || byOrder(item, other),
+      (item, other) => (other.state.d <= today()) - (item.state.d <= today()) || order(item, other),
     );
+};
+
+// 복습 순서: 자주 틀린 문장이 앞에 오고, 틀린 횟수가 같으면 섞는다.
+// 대화 순서대로 나오면 앞 문장이 힌트가 되어서 외운 것인지 알기 어렵다
+const hardFirst = () => {
+  const counts = new Map(missCounts().map((item) => [item.line.id, item]));
+  return (item, other) =>
+    byMisses(counts.get(item.line.id), counts.get(other.line.id)) || mixed(item, other);
+};
+
+// 섞는 규칙. 날짜와 문장 번호로 뒤죽박죽인 수를 만들어 그 순서로 세운다.
+// 진짜 무작위로 하면 카드를 넘길 때마다, 기기마다 순서가 달라져서 하루 동안은 같은 순서가 되게 한다
+const mixNumber = (item) => {
+  let number = today();
+  for (const letter of item.line.id) {
+    number = Math.imul(number ^ letter.charCodeAt(0), 2654435761);
+    number ^= number >>> 15;
+  }
+  return number >>> 0;
+};
+const mixed = (item, other) => mixNumber(item) - mixNumber(other) || byOrder(item, other);
 
 // 지금 할 문장을 세 줄로 나눈다: learning 배우는 중, review 복습, unseen 새 문장
 function queue() {
@@ -428,7 +449,7 @@ function queue() {
       : (reviewLimit
           ? dueCards().slice(0, Math.max(0, reviewLimit - reviewedToday()))
           : dueCards()
-        ).sort(byOrder);
+        ).sort(hardFirst());
   const unseen = candidates.filter((item) => item.state.s === 0);
   return { learning, review, unseen };
 }

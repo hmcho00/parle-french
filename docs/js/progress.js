@@ -327,33 +327,39 @@ const recordRating = (cardId, rating, changedFrom = null) => {
   saveRecords(recordId(day));
 };
 
-// 자주 틀리는 문장: 막힘과 버벅을 더해 두 번 이상 고른 문장을 많이 틀린 순서로 10개까지.
+// 배운 문장마다 막힘(missed)과 버벅(slow)을 고른 횟수.
 // 이틀 이어서 막힘, 버벅 없이 술술이면 이제 아는 문장이라 그 전에 틀린 횟수는 세지 않는다
-function hardLines() {
+function missCounts() {
   const days = Object.keys(records)
     .map(Number)
     .sort((a, b) => a - b);
-  return allCards()
-    .map(({ line }) => {
-      let missed = 0;
-      let slow = 0;
-      let goodDays = 0;
-      for (const day of days) {
-        const rated = records[day].r?.[line.id];
-        if (!rated) {
-          continue;
-        }
-        const [last, , missedToday = 0, slowToday = 0] = rated;
-        goodDays = last === 2 && !missedToday && !slowToday ? goodDays + 1 : 0;
-        missed = goodDays === 2 ? 0 : missed + missedToday;
-        slow = goodDays === 2 ? 0 : slow + slowToday;
+  return allCards().map(({ line }) => {
+    let missed = 0;
+    let slow = 0;
+    let goodDays = 0;
+    for (const day of days) {
+      const rated = records[day].r?.[line.id];
+      if (!rated) {
+        continue;
       }
-      return { line, missed, slow };
-    })
-    .filter((item) => item.missed + item.slow >= 2)
-    .sort((a, b) => b.missed - a.missed || b.slow - a.slow)
-    .slice(0, 10);
+      const [last, , missedToday = 0, slowToday = 0] = rated;
+      goodDays = last === 2 && !missedToday && !slowToday ? goodDays + 1 : 0;
+      missed = goodDays === 2 ? 0 : missed + missedToday;
+      slow = goodDays === 2 ? 0 : slow + slowToday;
+    }
+    return { line, missed, slow };
+  });
 }
+
+// 막힘이 많은 것이 앞, 같으면 버벅이 많은 것이 앞
+const byMisses = (a, b) => b.missed - a.missed || b.slow - a.slow;
+
+// 자주 틀리는 문장: 막힘과 버벅을 더해 두 번 이상 고른 문장을 많이 틀린 순서로 10개까지
+const hardLines = () =>
+  missCounts()
+    .filter((item) => item.missed + item.slow >= 2)
+    .sort(byMisses)
+    .slice(0, 10);
 
 // 토크에서 녹음한 날을 기록한다
 const recordTalk = () => {
