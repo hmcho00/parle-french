@@ -15,7 +15,7 @@ const heatLevel = (day) => {
 function studyHeatmap() {
   const day = today();
   const sundayOf = (date) => mondayOf(date + 1) - 1;
-  const first = sundayOf(Math.min(START_DAY, ...Object.keys(records).map(Number)));
+  const first = sundayOf(Math.min(startDay(), ...Object.keys(records).map(Number)));
   const last = sundayOf(Math.max(day, ...schedule().values())) + 6;
   const detail = make('p', { className: 'sub', id: 'heat-day', role: 'status' });
   const describe = (date) => {
@@ -51,7 +51,7 @@ function studyHeatmap() {
       },
       {
         className: level ? 'l' + level : isRest(date) ? 'rest' : isFuture ? 'later' : '',
-        disabled: isFuture || (date < START_DAY && !level),
+        disabled: isFuture || (date < startDay() && !level),
         'aria-label': describe(date),
       },
     );
@@ -70,15 +70,15 @@ function studyHeatmap() {
     label.style.gridArea = `${row} / 1`;
     cells.push(label);
   }
-  detail.textContent = day < START_DAY ? `${dateName(START_DAY)}부터 채워져요.` : describe(day);
+  detail.textContent = day < startDay() ? `${dateName(startDay())}부터 채워져요.` : describe(day);
   const legend = make('p', { className: 'heat key', 'aria-hidden': 'true' });
   HEAT_NAMES.forEach((name, level) =>
     legend.append(make('span', {}, make('i', { className: level ? 'l' + level : '' }), name)),
   );
   // 얼마나 꾸준히 했는지. 오늘은 끝낸 뒤에만 센다
   const studyDays = Array.from(
-    { length: Math.max(0, day - START_DAY + 1) },
-    (_, i) => START_DAY + i,
+    { length: Math.max(0, day - startDay() + 1) },
+    (_, i) => startDay() + i,
   ).filter((date) => studyDay(date) && (date < day || heatLevel(date) > 1));
   const doneDays = studyDays.filter((date) => heatLevel(date) > 1).length;
   return make(

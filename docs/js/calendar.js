@@ -110,7 +110,7 @@ function planTable() {
   const isDone = (dialogue) => progress[dialogue.id] && !notFinished(dialogue);
   const dialoguesByWeek = {};
   for (const dialogue of pack.dialogues) {
-    const date = Math.max(learnDays.get(dialogue), START_DAY);
+    const date = Math.max(learnDays.get(dialogue), startDay());
     learnDays.set(dialogue, date);
     (dialoguesByWeek[mondayOf(date)] ??= []).push(dialogue);
   }
@@ -127,7 +127,7 @@ function planTable() {
     const date = new Date(first * DAY);
     return Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + count, 1) / DAY;
   };
-  const currentWeek = Math.max(thisWeek, mondayOf(START_DAY));
+  const currentWeek = Math.max(thisWeek, mondayOf(startDay()));
   let selectedWeek = currentWeek;
   let month = monthStart(
     Math.max(day, selectedWeek) <= day + 6 && selectedWeek > thisWeek ? selectedWeek : day,

@@ -257,8 +257,8 @@ function home() {
         {},
         !isRestDay && newCount + reviewCount
           ? `이번 주 ${weekText(mondayOf(day))}`
-          : day < START_DAY
-            ? `${dateName(START_DAY)}에 시작해요`
+          : day < startDay()
+            ? `${dateName(startDay())}에 시작해요`
             : `다음은 ${dateName(nextDay)}` +
               (nextReviewCount
                 ? ` · 복습 ${reviewLimit ? Math.min(reviewLimit, nextReviewCount) : nextReviewCount}문장`
@@ -267,7 +267,7 @@ function home() {
       ),
       button('계획표 보기', planTable, { id: 'plan' }),
     ),
-    day < START_DAY
+    day < startDay()
       ? extraCard(
           'try',
           '시작하기 전에 (기록은 안 남아요)',

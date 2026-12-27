@@ -109,8 +109,8 @@ const today = (time = Date.now()) => {
   return Math.round(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / DAY);
 };
 
-// 공부를 시작하는 날. 말마다 다르다(language.js)
-const START_DAY = language.start / DAY;
+// 공부를 시작하는 주의 월요일(language.js). 진짜 시작하는 날은 schedule.js의 startDay()가 정한다
+const START_MONDAY = language.start / DAY;
 
 // 요일을 숫자로: 월 0, 화 1, … 일 6
 const weekday = (day) => (day + 3) % 7;
