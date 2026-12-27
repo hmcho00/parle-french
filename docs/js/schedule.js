@@ -114,8 +114,11 @@ const isRest = (day) => {
   return rule.days.includes(weekday(day)) || (rule.hol && !!holidayName(day));
 };
 
+// 공부를 시작하는 날: 시작하는 주에서 첫 대화를 배우는 요일. 예: 화·목이면 화요일, 월·화·목이면 월요일
+const startDay = () => START_MONDAY + LEARN_DAYS[plan[0][1]][0];
+
 // 공부하는 날인지(시작일 뒤의 쉬지 않는 날)
-const studyDay = (day) => !!trial || (day >= START_DAY && !isRest(day));
+const studyDay = (day) => !!trial || (day >= startDay() && !isRest(day));
 
 // 그 주에 마지막으로 공부하는 날. 이날 한 주 동안 배운 대화를 모아서 복습한다. 일주일을 모두 쉬면 -1
 const reviewDay = (day) => {
