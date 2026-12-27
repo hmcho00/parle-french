@@ -97,6 +97,7 @@ const allCards = () =>
 
 // 일주일에 대화 1개에서 3개. 새 대화를 배우는 요일(월=0)이고, 쉬거나 빠진 날이 있으면 다음 공부하는 날에 이어서 배운다
 const LEARN_DAYS = language.learnDays;
+const SUNDAY = 6;
 
 // 쉬는 날 설정이 바뀐 기록. from 그날부터, days 쉬는 요일(월=0), hol 공휴일에도 쉴지, c 나라('auto'는 지금 있는 나라).
 // 설정을 바꿔도 지난날의 달성과 미완료는 그대로 두려고 한 줄씩 더한다
@@ -120,16 +121,20 @@ const startDay = () => START_MONDAY + LEARN_DAYS[plan[0][1]][0];
 // 공부하는 날인지(시작일 뒤의 쉬지 않는 날)
 const studyDay = (day) => !!trial || (day >= startDay() && !isRest(day));
 
-// 그 주에 마지막으로 공부하는 날. 이날 한 주 동안 배운 대화를 모아서 복습한다. 일주일을 모두 쉬면 -1
-const reviewDay = (day) => {
+// 그 주의 to번째 요일(월=0)까지에서 마지막으로 공부하는 날. 모두 쉬면 -1
+const lastStudyDay = (day, to = 6) => {
   const monday = mondayOf(day);
-  for (let date = monday + 6; date >= monday; date--) {
+  for (let date = monday + to; date >= monday; date--) {
     if (!isRest(date)) {
       return date;
     }
   }
   return -1;
 };
+
+// 한 주 동안 배운 대화를 모아서 복습하는 날: 그 주에 마지막으로 공부하는 날(보통 금요일).
+// 일요일에도 새 대화를 배울 수 있는 말(영어)은 토요일까지에서 찾는다
+const reviewDay = (day) => lastStudyDay(day, LEARN_DAYS[3].includes(SUNDAY) ? SUNDAY - 1 : SUNDAY);
 
 // 그 날이 쉬는 날이면 다음 공부하는 날
 const nextStudy = (day) => {
@@ -380,8 +385,20 @@ function togglePart(part) {
   saveSettings(reviewLimit);
 }
 
+// 새 대화를 배우는 요일에 일요일이 들어가거나 빠지면 '쉬는 날' 설정도 같이 바꾼다
+function restOnSunday(rest) {
+  const { days } = restRule(today());
+  const hadSunday = LEARN_DAYS[plan.at(-1)[1]].includes(SUNDAY);
+  if (!rest && days.includes(SUNDAY)) {
+    setRest({ days: days.filter((at) => at !== SUNDAY) });
+  } else if (rest && hadSunday && !days.includes(SUNDAY)) {
+    setRest({ days: [...days, SUNDAY] });
+  }
+}
+
 // 이미 시작한 주는 그대로 두고, 그다음 묶음부터 새 속도로 바꾼다
 function setPace(count) {
+  restOnSunday(!LEARN_DAYS[count].includes(SUNDAY));
   const nextNumber = nextNewDialogue()?.n;
   if (nextNumber == null) {
     return;

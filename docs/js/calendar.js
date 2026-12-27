@@ -140,34 +140,46 @@ function planTable() {
     const last = reviewDay(monday) - monday;
     const arrows = dialogues.map((dialogue, i) => {
       const from = weekday(learnDays.get(dialogue));
-      const to =
-        i + 1 < dialogues.length
-          ? weekday(learnDays.get(dialogues[i + 1]))
-          : Math.max(last, from + 1);
+      const next = i + 1 < dialogues.length ? weekday(learnDays.get(dialogues[i + 1])) : last;
+      // 다음 대화가 한 주 복습 뒤(일요일)에 있으면 화살표는 복습 전날에서 끝난다
+      const to = Math.max(from < last ? Math.min(next, last) : next, from + 1);
       return { dialogue, from, to };
     });
     return {
       arrows,
       last,
       hasReview:
-        (dialogues.length && arrows.at(-1).to === last) ||
+        (arrows.some(({ to }) => to === last) && !arrows.some(({ from }) => from === last)) ||
         (!dialogues.length &&
           monday > mondays[0] &&
           (monday <= thisWeek || monday > mondays.at(-1))),
     };
   };
+  // 달력 한 줄(일요일~토요일)의 계획. 일요일에 배우는 대화는 앞 주의 것이라 거기서 가져오고 from을 -1로 적는다
+  const rowPlan = (monday) => {
+    const week = weekPlan(monday);
+    const onSunday = weekPlan(monday - 7).arrows.filter(({ from }) => from === SUNDAY);
+    return {
+      ...week,
+      arrows: [
+        ...onSunday.map(({ dialogue }) => ({ dialogue, from: -1, to: 0 })),
+        ...week.arrows.filter(({ from }) => from < SUNDAY),
+      ],
+    };
+  };
   const body = make('div');
   // 그 주의 요일 가운데 공부하는 날(rest가 true면 쉬는 날)만 글로
   const dayText = (monday, from, to, rest = false) =>
-    [...'월화수목금토일']
-      .filter((_, slot) => slot >= from && slot < to && isRest(monday + slot) === rest)
+    Array.from({ length: to - from }, (_, i) => from + i)
+      .filter((slot) => isRest(monday + slot) === rest)
+      .map((slot) => '일월화수목금토일'[slot + 1])
       .join('·');
   const draw = () => {
     const monthEnd = addMonths(month, 1);
     const rows = [];
     for (let sunday = sundayOf(month); sunday < monthEnd; sunday += 7) {
       const monday = sunday + 1;
-      const { arrows, hasReview } = weekPlan(monday);
+      const { arrows, hasReview } = rowPlan(monday);
       const btn = button(
         '',
         () => {
@@ -258,7 +270,7 @@ function planTable() {
         },
         { 'aria-label': step < 0 ? '지난달' : '다음 달' },
       );
-    const { arrows, hasReview, last } = weekPlan(selectedWeek);
+    const { arrows, hasReview, last } = rowPlan(selectedWeek);
     body.replaceChildren(
       make(
         'div',
@@ -294,9 +306,7 @@ function planTable() {
             selectedWeek === thisWeek ? '이번 주' : selectedWeek === thisWeek + 7 ? '다음 주' : '',
           ),
         ),
-        isRest(selectedWeek - 1)
-          ? make('p', {}, make('b', {}, '일'), make('span', {}, '한 주 계획, 워밍업'))
-          : null,
+        make('p', {}, make('b', {}, '일'), make('span', {}, '한 주 계획, 워밍업')),
         ...arrows.map(({ dialogue, from, to }) =>
           make(
             'p',
@@ -309,7 +319,11 @@ function planTable() {
           ? make(
               'p',
               {},
-              make('b', {}, dayText(selectedWeek, arrows.length ? last : 0, 7)),
+              make(
+                'b',
+                {},
+                dayText(selectedWeek, arrows.length ? last : 0, Math.max(last + 1, SUNDAY)),
+              ),
               make('span', {}, arrows.length ? '한 주 동안 배운 대화 복습' : '지난 대화 복습'),
             )
           : arrows.length
@@ -341,7 +355,7 @@ function planTable() {
     make(
       'p',
       { className: 'sub' },
-      `${shortDate(mondays[0])} ~ ${shortDate(mondays.at(-1) + 4)} · 일주일에 ${plan.at(-1)[1]}개 · 배운 대화 ${pack.dialogues.filter(isDone).length} / ${pack.dialogues.length}`,
+      `${shortDate(mondays[0])} ~ ${shortDate(Math.max(mondays.at(-1) + 4, ...learnDays.values()))} · 일주일에 ${plan.at(-1)[1]}개 · 배운 대화 ${pack.dialogues.filter(isDone).length} / ${pack.dialogues.length}`,
     ),
     body,
     make('p', { className: 'sub' }, '하루 빠지거나 속도를 바꾸면 날짜가 저절로 바뀌어요.'),
