@@ -351,16 +351,14 @@ function home() {
           hardList,
         )
       : null,
-    partsBox(),
-    limitBox,
-    paceBox,
-    restBox(day),
+    make('h2', { className: 'wk' }, '설정'),
+    make('div', { className: 'panel fold' }, partsBox(), limitBox, paceBox, restBox(day)),
     make(
       'h2',
       { className: 'wk', id: 'all' },
       `전체 진도 · 대화 ${startedDialogues().length} / ${pack.dialogues.length}`,
     ),
-    ...dialogueList(progressRow),
+    dialogueList(progressRow),
     db && !uploaded
       ? button(
           '비공개로 올리기',
@@ -503,7 +501,7 @@ function dialogueList(makeRow) {
   const groups = pack.dialogues[0].chapter
     ? byChapter(pack.dialogues).map(({ title, group }) => ({ title: title + ' ·', group }))
     : weekGroups().map((group, index) => ({ title: `${index + 1}주차 · 배운 대화`, group }));
-  return groups.map(({ title, group }) =>
+  const folds = groups.map(({ title, group }) =>
     make(
       'details',
       { className: 'lim', open: group.includes(now) },
@@ -515,6 +513,7 @@ function dialogueList(makeRow) {
       make('ul', { className: 'lines' }, ...group.map(makeRow)),
     ),
   );
+  return make('div', { className: 'panel fold' }, ...folds);
 }
 
 // 대화 목록의 한 줄
