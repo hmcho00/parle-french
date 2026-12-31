@@ -93,3 +93,5 @@ select{width:100%;font:inherit;font-weight:600;min-height:48px;padding:8px 12px;
 /* 자주 틀리는 문장 아래의 연습 버튼 */
 #practise{width:100%;margin-top:12px}
 #each h3{margin:14px 0 0;font-size:15px;color:var(--main)}#only{margin-bottom:10px}#toListen{margin-bottom:10px}
+/* 실전 말하기: 문장마다 줄을 바꾸고 사이를 띄운다 */
+#realEnglish{white-space:pre-line}#realEnglish small{display:block;color:var(--sub);font-size:13px}#realKeys div+div{margin-top:8px}
