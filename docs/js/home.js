@@ -52,6 +52,7 @@ function todaySummary(amount, dialogueToday, newCount, reviewCount, reviewedCoun
   return make(
     'section',
     { className: 'hero', id: 'hero' },
+    minutesLeft ? pet('cheer') : null, // 제목 옆에서 화이팅. 다 하면 원 안에서 웃는다
     ring,
     make(
       'div',

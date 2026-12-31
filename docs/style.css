@@ -48,9 +48,9 @@ button:focus-visible,.file:focus-within{outline:3px solid var(--edge);outline-of
 .wk{margin:20px 0 0}.lines strong{display:block}.lines .had button{border-left:6px solid var(--fr)}.lines .now button{border-left:6px solid var(--edge)}
 .hero{display:grid;grid-template-columns:132px minmax(0,1fr);gap:18px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;margin:12px 0}
 .ring{width:132px;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;text-align:center;background:conic-gradient(var(--fr) var(--p),var(--btn) 0)}.ring>div{display:grid;place-content:center;width:106px;aspect-ratio:1;border-radius:50%;background:var(--card)}
-.ring b{font-size:27px;line-height:1.2;white-space:nowrap}.ring small{font-size:13px;color:var(--sub)}.ring.full b{color:var(--fr);font-size:38px}
+.ring b{font-size:23px;line-height:1.2;white-space:nowrap}.ring small{font-size:13px;color:var(--sub)}.ring.full b{color:var(--fr);font-size:38px}
 .todo h2{font-size:17px;line-height:1.35;margin-bottom:8px}.todo p{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;margin:0;padding:7px 0;border-top:1px solid var(--line);font-size:15px}.todo b{font-size:19px;text-align:right}.todo small{grid-column:1/-1;text-align:right;color:var(--sub);font-size:13px;line-height:1.2}.todo small:empty{display:none}.todo .a b{color:var(--blue)}.todo .ok b{color:var(--fr);font-size:16px}
-@media(max-width:359px){.hero{grid-template-columns:108px minmax(0,1fr);gap:12px;padding:12px}.ring{width:108px}.ring>div{width:88px}.ring b{font-size:22px}.todo p{font-size:14px}.todo b{font-size:17px}}
+@media(max-width:359px){.hero{grid-template-columns:108px minmax(0,1fr);gap:12px;padding:12px}.ring{width:108px}.ring>div{width:88px}.ring b{font-size:20px}.todo p{font-size:14px}.todo b{font-size:17px}}
 .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;padding:8px;margin:10px 0 14px;background:var(--card)}
 .day{text-align:center}.day small{display:block;font-size:13px;font-weight:500;color:var(--sub);margin-bottom:2px}
 .day b{position:relative;display:grid;place-items:center;width:38px;max-width:100%;aspect-ratio:1;margin:0 auto;border:3px solid transparent;border-radius:50%;padding:2px;font-size:16px;font-weight:500;line-height:1}
@@ -58,7 +58,7 @@ button:focus-visible,.file:focus-within{outline:3px solid var(--edge);outline-of
 .day .now{background:var(--btn);font-weight:700}.day .n{border-color:var(--blue);font-weight:700}.day .v{font-weight:700}.day .v span{background:light-dark(#bdd6fb,#2c5688)}
 .day .miss{color:var(--sub)}.day .miss::after{content:"";position:absolute;inset:0;margin:auto;width:28px;height:28px;--x:light-dark(#c62f3b,#ff8a8a);background:linear-gradient(var(--x) 0 0) center/100% 6px no-repeat,linear-gradient(var(--x) 0 0) center/6px 100% no-repeat;transform:rotate(45deg);opacity:.6}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px 4px;text-align:center}.cal>small{color:var(--sub);font-size:14px}
-#now{font-size:14px;margin:0;font-variant-numeric:tabular-nums}#now+.top h1{margin-top:4px}
+#now{font-size:14px;margin:0;font-variant-numeric:tabular-nums}#now+.top h1{margin-top:4px;font-size:22px}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px}.top button{width:auto;flex:none;min-height:44px;font-size:15px}
 dialog{width:calc(100% - 28px);max-width:440px;max-height:calc(100dvh - 28px);overflow:auto;padding:0;border:1px solid var(--line);border-radius:20px;background:var(--card);color:var(--ink)}dialog::backdrop{background:rgb(10 20 40/.5)}.in{padding:16px}.in .top{margin-bottom:12px}
 .top#next{margin-bottom:12px}#next p{margin:0;font-size:15px;color:var(--sub)}#table .sub{margin:0 0 8px}#table .pr{background-image:linear-gradient(90deg,light-dark(#fff0c9,#453a1c) 14.28%,transparent 0 85.72%,light-dark(#ece6f6,#37304a) 0)}.pr{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px 0;background:none;border:0;border-top:1px solid var(--line);border-radius:0;padding:4px 0 8px;font-weight:500;min-height:62px;align-content:start}.pr.sel{background:light-dark(#e6effc,#22324a);border-radius:12px;border-color:transparent}.pr.sel+.pr{border-color:transparent}
@@ -112,3 +112,9 @@ input[type=checkbox]{width:22px;height:22px;margin:0;accent-color:var(--main);cu
 .mis button{position:relative}.mis .pet{right:26px;bottom:50px}.mis .pet~small,.mis .pet~strong{margin-right:84px}
 .ttl{position:relative;grid-template-columns:minmax(64px,1fr) auto minmax(64px,1fr)}.ttl .pet{left:12px;bottom:-13px;width:52px;z-index:1}
 .ring .pet{position:static;margin:0 auto 2px}
+/* 눈 깜빡이기: 4초에 한 번. 움직임 줄이기를 켠 기기에서는 가만히 있는다. 둘이 같이 나오면 서로 다른 때에 깜빡인다 */
+@keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+.pet .eyes{transform-box:fill-box;transform-origin:center;animation:blink 4s infinite}.hero .eyes{animation-delay:-1.5s}
+@media(prefers-reduced-motion:reduce){.pet .eyes{animation:none}}
+/* 제목과 달력 버튼 사이에서 상자 윗변에 앉는다. 좁은 화면에서는 자리가 없어 감춘다(display:none이면 다른 친구의 그림까지 잘린다) */
+.hero{position:relative}.hero>.pet{left:138px;top:-44px;width:56px}.hero>.pet svg{overflow:visible}@media(max-width:359px){.hero>.pet{opacity:0}}
