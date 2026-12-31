@@ -30,9 +30,9 @@ function studyHeatmap() {
   for (let date = first; date <= last; date++) {
     const row = date - sundayOf(date) + 2;
     const column = (date - first - (row - 2)) / 7 + 2;
-    // 달이 바뀌는 주 위에 몇 월인지 적는다
-    if (row === 2 && (date === first || +dateText(date + 6).slice(8) <= 7)) {
-      const month = make('small', {}, `${+dateText(date + 6).slice(5, 7)}월`);
+    // 새 달에 처음 시작하는 주 위에 몇 월인지 적는다. 12월 27일~1월 2일처럼 두 달에 걸친 주는 앞 달에 둔다
+    if (row === 2 && (date === first || +dateText(date).slice(8) <= 7)) {
+      const month = make('small', {}, `${+dateText(date).slice(5, 7)}월`);
       month.style.gridArea = `1 / ${column} / 2 / span 3`;
       cells.push(month);
     }
