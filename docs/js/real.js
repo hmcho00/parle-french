@@ -53,12 +53,14 @@ const readSheet = (text) => {
   let bad = 0;
   for (const cells of readCells(text.replace(/^\uFEFF/, ''))) {
     const [date, topic, kind, ko, model, fixed] = cells;
-    const en = model || fixed; // 한국어와 뜻이 맞는 것은 영어(B2) 칸이다
+    const en = model || fixed;
+    // 내 말을 고친 문장. 비어 있거나 영어(B2)와 같으면 한 번만 보여 준다
+    const mine = fixed && fixed !== en ? fixed : '';
     if (date === '날짜') {
       continue;
     }
     if (/^\d{4}-\d\d-\d\d$/.test(date) && ['문장', '표현'].includes(kind) && ko && en) {
-      rows.push({ date, topic, kind, ko, en, line: writeCells(cells) });
+      rows.push({ date, topic, kind, ko, en, mine, line: writeCells(cells) });
     } else {
       bad++;
     }
@@ -74,6 +76,7 @@ const readSheetStory = (text) => {
     title: sentences[0]?.topic || sentences[0]?.ko || '',
     keywords: sentences.map((row) => row.ko),
     answer: sentences.map((row) => row.en).join('\n'),
+    pairs: sentences.map(({ en, mine }) => ({ en, mine })),
     phrases: rows.filter((row) => row.kind === '표현').map(({ en, ko }) => ({ en, ko })),
   };
 };
@@ -142,6 +145,7 @@ const readReal = (text) => {
     title: found['제목'].split('\n')[0] || keywords[0] || '',
     keywords,
     answer: found['고친 문장'],
+    pairs: [{ en: found['고친 문장'], mine: '' }],
     // "due to ___ (~ 때문에)"를 영어와 한국어 뜻으로 나눈다
     phrases: split(found['표현']).map((phrase) => {
       const match = /^(.+?)\s*\(([^()]*[가-힣][^()]*)\)$/.exec(phrase);
@@ -346,7 +350,7 @@ function realPractice(id) {
   stopSound();
   msg('');
   currentPlace = id; // 마이크를 허용하느라 페이지가 다시 열리면 여기로 돌아온다
-  const { title, keywords, answer, phrases } = readReal(realItems[id].text);
+  const { title, keywords, answer, pairs, phrases } = readReal(realItems[id].text);
   let mode = 'idle'; // 녹음: idle 안 함, wait 준비 중, live 녹음 중, done 끝남, off 마이크 안 됨
   let playing = ''; // 지금 나는 소리: mine 내 녹음, answer 고친 문장
   const recordButton = button(
@@ -392,7 +396,19 @@ function realPractice(id) {
   const answerBox = make(
     'div',
     { id: 'realAnswer', hidden: true },
-    make('p', { className: 'mine', id: 'realEnglish', lang: 'en' }, answer),
+    make(
+      'div',
+      { className: 'mine', id: 'realEnglish' },
+      // 고친 문장이 따로 있으면 문장마다 둘을 이름과 함께 나란히 보여 준다
+      ...pairs.flatMap(({ en, mine }) =>
+        mine
+          ? [
+              make('p', {}, make('small', {}, '고친 문장'), make('span', { lang: 'en' }, mine)),
+              make('p', {}, make('small', {}, '영어(B2)'), make('span', { lang: 'en' }, en)),
+            ]
+          : [make('p', { lang: 'en' }, en)],
+      ),
+    ),
     readButton,
   );
   const answerButton = button(
