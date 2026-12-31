@@ -309,7 +309,7 @@ function lesson(dialogue, back, only = 'all') {
           'div',
           { className: 'choose' },
           make('p', { className: 'sub' }, dialogueLabel(dialogue)),
-          cat(),
+          pet(),
           dialoguePicker,
         )
       : make('p', { className: 'sub' }, dialogueLabel(dialogue)),

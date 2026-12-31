@@ -300,10 +300,10 @@ function card({ line, state }, earlier, practice) {
       hearMine();
     }
   };
-  // 고른 평가에 따라 표정이 바뀌는 고양이
-  const catPlace = make('div', { className: 'face' });
+  // 고른 평가에 따라 표정이 바뀌는 친구
+  const petPlace = make('div', { className: 'face' });
   function draw() {
-    catPlace.replaceChildren(cat(['stuck', 'slow', 'happy'][rating] ?? 'calm'));
+    petPlace.replaceChildren(pet(['stuck', 'slow', 'happy'][rating] ?? 'calm'));
     answerButton.replaceChildren(
       ...(answerOpen
         ? [
@@ -351,7 +351,7 @@ function card({ line, state }, earlier, practice) {
     make(
       'div',
       { className: 'sub ttl' },
-      catPlace,
+      petPlace,
       make('span', {}, dialogueName(line.dialogue)),
       make(
         'b',

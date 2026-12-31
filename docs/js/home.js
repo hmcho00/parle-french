@@ -36,7 +36,7 @@ function todaySummary(amount, dialogueToday, newCount, reviewCount, reviewedCoun
       'div',
       {},
       minutesLeft ? make('small', {}, percent ? '남은 시간' : '오늘 할 시간') : null,
-      minutesLeft ? make('b', {}, `약 ${minutesLeft}분`) : cat('happy'),
+      minutesLeft ? make('b', {}, `약 ${minutesLeft}분`) : pet('happy'),
       minutesLeft ? null : make('small', {}, '다 했어요'),
     ),
   );
@@ -165,7 +165,7 @@ function home() {
   const extraCard = (id, smallTitle, title, note, onStart) => {
     const btn = button('', onStart, { id });
     btn.append(
-      ...(id === 'learn' ? [cat()] : []), // 오늘 가장 먼저 할 것에만
+      ...(id === 'learn' ? [pet()] : []), // 오늘 가장 먼저 할 것에만
       make('small', {}, smallTitle),
       make('strong', {}, title),
       make('small', {}, note),

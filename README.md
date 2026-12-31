@@ -21,7 +21,7 @@
 - **외우기 타이머:** 듣기·섀도잉 탭에서 1분부터 60분까지 고르고, 남은 시간을 숫자와 줄어드는 바탕색으로 봅니다. 오늘의 미션에서 외우기를 누르면 저절로 시작하고, 끝나면 짧은 소리가 납니다.
 - **전체 듣기와 섀도잉:** 1회에서 5회까지 반복합니다. 글은 한글만, 프랑스어만, 둘 다 중에서 골라 볼 수 있습니다. 공부한 대화는 막힘, 버벅, 술술 중에서 골라 그 문장만 들을 수 있습니다. 문장마다 체크박스가 있어 체크한 문장만 나옵니다. 처음에는 모두 체크되어 있습니다. 섞기를 켜면 그 대화의 문장이 섞여서 나옵니다. 오늘의 미션의 대화 목록을 누르면 대화 내용만 보이고, 연습은 듣기·섀도잉 탭에서 합니다.
 - **Let's have a talk:** 대화 주제로 내 이야기를 말하고, 글로 쓰고, 원어민이나 AI에게 첨삭받은 글을 붙여 넣어 내 글과 비교합니다. 그다음 한국어나 직접 적은 키워드만 보고 다시 말합니다.
-- **고양이:** 오늘의 미션, 학습 카드, 듣기·섀도잉, 토크에서 내다봅니다. 학습 카드에서는 고른 막힘, 버벅, 술술에 따라 표정이 바뀝니다.
+- **고양이와 시바견:** 프랑스어는 고양이, 영어는 시바견이 오늘의 미션, 학습 카드, 듣기·섀도잉, 토크에서 내다봅니다. 학습 카드에서는 고른 막힘, 버벅, 술술에 따라 표정이 바뀝니다.
 - **학습 기록:** 계획 전체의 학습 잔디와 대화별 술술, 버벅, 막힘을 보여 줍니다. 잔디는 오늘의 미션을 끝낸 날 진해지고, 토크까지 한 날 가장 진합니다. 칸을 누르면 그날 한 것이 나옵니다. 문장마다 그날 막힘과 버벅을 고른 횟수도 저장합니다.
 - **자주 틀리는 문장:** 첫 화면에서 막힘과 버벅이 많은 문장을 10개까지 보고, 그 문장만 카드로 연습합니다. 연습은 복습 날짜와 기록을 바꾸지 않습니다. 이틀 이어서 술술 하면 목록에서 빠집니다.
 
@@ -45,7 +45,7 @@
 5. [`docs/js/schedule.js`](docs/js/schedule.js): 앵키 규칙과 오늘 할 것 정하기. `nextState`가 막힘, 버벅, 술술에 따라 다음 날짜를 계산합니다.
 6. [`docs/js/card.js`](docs/js/card.js): 학습 카드. 버튼을 만들고, 누르면 상태를 바꾸고, `draw()`로 다시 그립니다.
 7. [`docs/js/sound.js`](docs/js/sound.js): 소리 듣기와 녹음.
-8. 나머지: [`home.js`](docs/js/home.js) 첫 화면, [`calendar.js`](docs/js/calendar.js) 달력과 계획표, [`holidays.js`](docs/js/holidays.js) 공휴일, [`listen.js`](docs/js/listen.js) 듣기, [`cat.js`](docs/js/cat.js) 고양이 그림, [`timer.js`](docs/js/timer.js) 외우기 타이머, [`talk.js`](docs/js/talk.js) 토크, [`talk-data.js`](docs/js/talk-data.js) 토크 질문, [`progress.js`](docs/js/progress.js) 진도 저장, [`upload.js`](docs/js/upload.js) 대화 파일, [`start.js`](docs/js/start.js) 앱 켜기.
+8. 나머지: [`home.js`](docs/js/home.js) 첫 화면, [`calendar.js`](docs/js/calendar.js) 달력과 계획표, [`holidays.js`](docs/js/holidays.js) 공휴일, [`listen.js`](docs/js/listen.js) 듣기, [`pet.js`](docs/js/pet.js) 고양이와 시바견 그림, [`timer.js`](docs/js/timer.js) 외우기 타이머, [`talk.js`](docs/js/talk.js) 토크, [`talk-data.js`](docs/js/talk-data.js) 토크 질문, [`progress.js`](docs/js/progress.js) 진도 저장, [`upload.js`](docs/js/upload.js) 대화 파일, [`start.js`](docs/js/start.js) 앱 켜기.
 
 화면의 색과 크기는 `docs/style.css`, 로그인과 온라인 저장은 `src/cloud.js`에 있습니다. `docs/cloud.js`는 `npm run build`가 자동으로 만든 파일이라 읽지 않아도 됩니다. 접근 규칙은 `firestore.rules`에 있습니다.
 

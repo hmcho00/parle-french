@@ -98,7 +98,7 @@ select{width:100%;font:inherit;font-weight:600;min-height:48px;padding:8px 12px;
 /* 듣기·섀도잉의 체크박스: 문장 왼쪽에 두고, 체크를 끈 문장은 흐리게 */
 input[type=checkbox]{width:22px;height:22px;margin:0;accent-color:var(--main);cursor:pointer}.lines li:has(input){display:grid;grid-template-columns:32px minmax(0,1fr);align-items:center}.lines li:has(input:not(:checked)) button{opacity:.45}#checkAll{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:10px;font-size:15px;color:var(--sub);cursor:pointer}#checkAll+.lines{margin-top:0}
 /* 듣기·섀도잉 정돈: 조작하는 칸은 작게, 묶음 사이는 넓게, 문장은 상자 하나에 줄로 나눈다 */
-.choose{position:relative;padding-top:14px}.choose .sub{margin:0 92px 8px 2px}.choose .cat{right:20px;bottom:47px}
+.choose{position:relative;padding-top:14px}.choose .sub{margin:0 92px 8px 2px}.choose .pet{right:20px;bottom:47px}
 .choose #which{font-size:18px;min-height:52px}
 #timer select,#timer .left,#timer button{min-height:42px;font-size:15px;padding-block:4px}#timer .left b{font-size:18px}
 .player{padding:12px 14px;margin:16px 0}.player .seg.mode button{min-height:38px;font-size:15px}.player .deck{margin:14px 0 6px}
@@ -107,8 +107,8 @@ input[type=checkbox]{width:22px;height:22px;margin:0;accent-color:var(--main);cu
 .player~.spd,.player~#only{margin-top:0}.player~#only{margin-bottom:8px}.player~.spd button{min-height:38px}.player~.spd>button{font-size:14px}.player~.spd .seg button{min-height:32px}.player~.spd .eye{margin-bottom:0}
 .lines.flat{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}.flat li{padding-left:12px}.flat li+li{border-top:1px solid var(--line)}.flat button{margin:0;border:0;border-radius:0;background:none}.lines.flat .now,.lines.flat .had{background:var(--btn)}.lines.flat .now button,.lines.flat .had button{border-left:0}
 #checkAll{padding-left:13px}
-/* 고양이: 상자나 버튼의 윗변에 앞발이 걸치도록 화면마다 자리를 잡는다 */
-.cat{position:absolute;width:62px;pointer-events:none}.cat svg{display:block}
-.mis button{position:relative}.mis .cat{right:26px;bottom:50px}.mis .cat~small,.mis .cat~strong{margin-right:84px}
-.ttl{position:relative;grid-template-columns:minmax(64px,1fr) auto minmax(64px,1fr)}.ttl .cat{left:12px;bottom:-13px;width:52px;z-index:1}
-.ring .cat{position:static;margin:0 auto 2px}
+/* 고양이와 시바견: 상자나 버튼의 윗변에 앞발이 걸치도록 화면마다 자리를 잡는다 */
+.pet{position:absolute;width:62px;pointer-events:none}.pet svg{display:block}
+.mis button{position:relative}.mis .pet{right:26px;bottom:50px}.mis .pet~small,.mis .pet~strong{margin-right:84px}
+.ttl{position:relative;grid-template-columns:minmax(64px,1fr) auto minmax(64px,1fr)}.ttl .pet{left:12px;bottom:-13px;width:52px;z-index:1}
+.ring .pet{position:static;margin:0 auto 2px}
