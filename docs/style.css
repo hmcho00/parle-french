@@ -1507,12 +1507,17 @@ dialog::backdrop {
   font-weight: 800;
   line-height: 1.4;
 }
-/* 한 줄에 열 개라서 세기 쉽다 */
-.dots {
-  display: grid;
-  grid-template-columns: repeat(10, 14px);
-  gap: 7px 9px;
-  margin: 10px 0;
+/* 배운 문장 전체를 술술, 버벅, 막힘으로 나눈 막대 */
+.share {
+  display: flex;
+  gap: 3px;
+  height: 16px;
+  margin: 14px 0 10px;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.share i {
+  min-width: 6px;
 }
 .means {
   display: flex;
@@ -1527,22 +1532,22 @@ dialog::backdrop {
   align-items: center;
   gap: 5px;
 }
-.dots i,
-.means i {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--btn);
-}
 .means i {
   width: 10px;
   height: 10px;
+  border-radius: 50%;
 }
-.good.good {
+.share .good,
+.means .good {
   background: #4fa765;
 }
-.bad.bad {
+.share .slow,
+.means .slow {
   background: #eba14d;
+}
+.share .bad,
+.means .bad {
+  background: #e0675f;
 }
 
 /* 학습 잔디. 할 일을 다 한 날일수록 진한 초록. 쉬는 날은 비워 두고, 앞으로 올 날은 테두리만 */

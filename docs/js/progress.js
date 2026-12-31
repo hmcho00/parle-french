@@ -423,7 +423,7 @@ const lastRatings = (until = today()) => {
   return result;
 };
 
-// 같은 문장을 두 번 이어서 평가한 짝을 오래된 것부터 모은다. 앞의 평가가 맞았는지, 며칠 뒤에도 기억했는지를 여기서 센다.
+// 같은 문장을 두 번 이어서 평가한 짝을 오래된 것부터 모은다. 며칠 뒤에도 기억했는지를 여기서 센다.
 // before 앞의 평가, after 다음에 했을 때의 평가, gap 그 사이의 날 수, day 다음에 한 날
 function ratingPairs() {
   const lines = new Map(allCards().map(({ line }) => [line.id, line]));
