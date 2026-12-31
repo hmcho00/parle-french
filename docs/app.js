@@ -8,6 +8,7 @@ const appFiles = [
   'js/upload.js', // 대화 파일 올리기와 내려받기
   'js/schedule.js', // 오늘 할 것 정하기(앵키 규칙)
   'js/sound.js', // 듣기와 녹음
+  'js/timer.js', // 외우기 타이머
   'js/home.js', // 첫 화면
   'js/calendar.js', // 인증 달력과 계획표
   'js/card.js', // 학습 카드

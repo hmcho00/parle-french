@@ -267,6 +267,7 @@ function lesson(dialogue, back, only = 'all') {
       : null,
     make('p', { className: 'sub' }, dialogueLabel(dialogue)),
     dialoguePicker || make('h1', {}, dialogue.t),
+    isListenTab ? timerRow() : null,
     isListenTab ? player : null,
     isListenTab && isRated ? ratingPicker : null,
     isListenTab ? make('div', { className: 'spd' }, viewPicker, shuffleButton) : viewPicker,
