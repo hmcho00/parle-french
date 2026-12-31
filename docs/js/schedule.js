@@ -247,6 +247,21 @@ function schedule() {
   return days;
 }
 
+// 시험일(날짜 → '1~6과'): 여섯 과를 다 배운 다음 주의 마지막 공부하는 날.
+// 바로 보면 방금 외운 것이라 잘하는 것처럼 보여서 일주일쯤 지나 본다. 시험은 앱 밖에서 보고 여기서는 날짜만 알려 준다
+function examDays(learnDays = schedule()) {
+  const result = new Map();
+  const size = language.examEvery;
+  for (let last = size - 1; size && last < pack.dialogues.length; last += size) {
+    let week = mondayOf(learnDays.get(pack.dialogues[last])) + 7;
+    while (reviewDay(week) < 0) {
+      week += 7; // 한 주를 모두 쉬면 그다음 주로
+    }
+    result.set(reviewDay(week), `${last - size + 2}~${last + 1}과`);
+  }
+  return result;
+}
+
 // 챕터가 있으면 챕터 이름, 없으면 예: 1주차 2번째 대화
 const dialogueLabel = (dialogue) =>
   dialogue.chapter

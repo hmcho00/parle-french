@@ -114,6 +114,8 @@ function planTable() {
     learnDays.set(dialogue, date);
     (dialoguesByWeek[mondayOf(date)] ??= []).push(dialogue);
   }
+  const exams = examDays(learnDays);
+  const examOf = (monday) => exams.get(reviewDay(monday));
   const mondays = Object.keys(dialoguesByWeek)
     .map(Number)
     .sort((first, second) => first - second);
@@ -196,7 +198,8 @@ function planTable() {
                 (arrow) =>
                   `${dayText(monday, arrow.from, arrow.to)} 대화 ${dialogueNumber(arrow.dialogue)}${isDone(arrow.dialogue) ? ' 끝냄' : ''}`,
               )
-              .join(', ') || (hasReview ? '복습' : '일정 없음')),
+              .join(', ') || (hasReview ? '복습' : '일정 없음')) +
+            (examOf(monday) ? `, 시험 ${examOf(monday)}` : ''),
         },
       );
       for (let i = 0; i < 7; i++) {
@@ -249,10 +252,18 @@ function planTable() {
             first + to,
           );
         }
+        const exam = examOf(first);
         if (week.hasReview) {
           place(
             make('span', { className: 'pa r' }, '복습'),
             first + (week.arrows.length ? week.last : 0),
+            first + week.last + (exam ? 0 : 1), // 시험일에는 복습 대신 시험이라고 적는다
+          );
+        }
+        if (exam) {
+          place(
+            make('span', { className: 'pa r exam' }, '시험'),
+            first + week.last,
             first + week.last + 1,
           );
         }
@@ -290,6 +301,7 @@ function planTable() {
         make('span', {}, make('i', { className: 'pa' }), '이번 주'),
         make('span', {}, make('i', { className: 'pa f' }), '앞으로'),
         make('span', {}, make('i', { className: 'pa r' }), '복습'),
+        exams.size ? make('span', {}, make('i', { className: 'pa r exam' }), '시험') : null,
         make('span', {}, make('i', { className: 'pa ok' }), '끝낸 대화'),
       ),
       make(
@@ -328,6 +340,14 @@ function planTable() {
           : arrows.length
             ? null
             : make('p', {}, make('b'), make('span', {}, '일정이 없어요')),
+        examOf(selectedWeek)
+          ? make(
+              'p',
+              {},
+              make('b', {}, dayText(selectedWeek, last, last + 1)),
+              make('span', {}, `시험 ${examOf(selectedWeek)}: 한글만 보고 모두 말해 보기`),
+            )
+          : null,
         dayText(selectedWeek, 0, 6, true)
           ? make(
               'p',

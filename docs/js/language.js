@@ -25,6 +25,7 @@ const LANGUAGES = {
     limits: [20, 35, 50, 0], // 고를 수 있는 하루 복습 한도. 0이면 전부
     limit: 35, // 처음 한도
     holdNew: false, // 복습이 밀리면 새 대화를 멈출지
+    examEvery: 6, // 대화 몇 개마다 달력에 시험일을 표시할지. 0이면 표시하지 않는다
     parts: [], // 처음에 켜 둘 파트. 프랑스어 파일에는 파트가 없다
     learner: 'French (level A1-A2)', // 첨삭을 부탁할 때 알려 주는 수준
     genderNote: ' If the speaker\'s gender matters and is unknown, write forms like "fatigué(e)".',
@@ -42,6 +43,7 @@ const LANGUAGES = {
     limits: [15, 20, 35, 0],
     limit: 15,
     holdNew: true,
+    examEvery: 0,
     parts: ['ms', 'rc'], // 양이 너무 많아지지 않게 나머지는 꺼 두고, 하고 싶을 때 켠다
     learner: 'English (level B1)',
     genderNote: '',

@@ -221,6 +221,7 @@ function home() {
     limitButtons,
   );
   const holidays = holidayList(sunday, sunday + 7);
+  const exam = [...examDays()].find(([date]) => date >= day);
   // 위에서 만든 조각을 화면에 나오는 순서대로 놓는다
   show(
     languagePicker(),
@@ -253,6 +254,14 @@ function home() {
       : null,
     weekStrip,
     holidays && make('p', { className: 'sub hols' }, '공휴일 ' + holidays),
+    exam &&
+      make(
+        'p',
+        { className: 'sub', id: 'exam' },
+        exam[0] === day
+          ? `오늘은 ${exam[1]} 시험일이에요. 듣기·섀도잉에서 한글만 보고 말해 보세요.`
+          : `다음 시험 ${dateName(exam[0])} · ${exam[1]}`,
+      ),
     make(
       'div',
       { className: 'top', id: 'next' },

@@ -898,6 +898,10 @@ dialog::backdrop {
   color: var(--ink);
   clip-path: none;
 }
+/* 시험일은 눈에 띄게 노란 바탕 */
+.pa.exam {
+  background: var(--so);
+}
 .pw {
   margin: 12px 0 10px;
   padding: 12px 14px;
@@ -1507,64 +1511,72 @@ dialog::backdrop {
   font-weight: 800;
   line-height: 1.4;
 }
-/* 배운 문장 전체를 술술, 버벅, 막힘으로 나눈 막대 */
+/* 배운 문장 전체를 내 문장, 외우는 중, 더 연습으로 나눈 막대와 그 아래 세 줄 */
 .share {
   display: flex;
   gap: 3px;
   height: 16px;
-  margin: 14px 0 10px;
+  margin: 14px 0 4px;
   border-radius: 10px;
   overflow: hidden;
 }
 .share i {
   min-width: 6px;
 }
-.means {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  margin: 0 0 10px;
-  font-size: 13px;
-  color: var(--sub);
+.share .good,
+.state .good {
+  background: #4fa765;
 }
-.means span {
+.share .slow,
+.state .slow {
+  background: #eba14d;
+}
+.share .bad,
+.state .bad {
+  background: #e0675f;
+}
+.state {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 10px;
+  border-radius: 0;
+  background: none;
+  text-align: left;
+  font-weight: 400;
 }
-.means i {
+.share + .state {
+  border-top: 0;
+}
+.state i {
+  flex: none;
   width: 10px;
   height: 10px;
   border-radius: 50%;
 }
-.share .good,
-.means .good {
-  background: #4fa765;
+.state span {
+  flex: 1;
 }
-.share .slow,
-.means .slow {
-  background: #eba14d;
+.state > b {
+  font-size: 20px;
 }
-.share .bad,
-.means .bad {
-  background: #e0675f;
+/* 누르면 문장 목록이 열린다는 화살표 */
+.state::after {
+  content: '';
+  flex: none;
+  width: 18px;
+  height: 18px;
+  background: var(--sub);
+  -webkit-mask: var(--down) center / contain no-repeat;
+  mask: var(--down) center / contain no-repeat;
+  rotate: -90deg;
+}
+.state:disabled::after {
+  visibility: hidden;
 }
 
-/* 학습 잔디. 할 일을 다 한 날일수록 진한 초록. 쉬는 날은 비워 두고, 앞으로 올 날은 테두리만 */
+/* 학습 잔디. 미션을 끝낸 날만 한 가지 색. 쉬는 날은 비워 두고, 앞으로 올 날은 테두리만 */
 #heat {
   padding-block: 14px;
-}
-.heat {
-  --c: var(--btn);
-}
-.heat .l1 {
-  --c: color-mix(in srgb, var(--fr) 28%, var(--card));
-}
-.heat .l2 {
-  --c: color-mix(in srgb, var(--fr) 62%, var(--card));
-}
-.heat .l3 {
-  --c: var(--fr);
 }
 #steady {
   margin: 0 0 8px;
@@ -1593,8 +1605,11 @@ dialog::backdrop {
   aspect-ratio: 1;
   padding: 0;
   border-radius: 6px;
-  background: var(--c);
+  background: var(--btn);
   opacity: 1;
+}
+.heat .done {
+  background: var(--main);
 }
 .heat .rest {
   background: none;
@@ -1608,20 +1623,6 @@ dialog::backdrop {
 }
 .heat [aria-pressed='true'] {
   box-shadow: 0 0 0 2px var(--ink);
-}
-.heat.key {
-  flex-wrap: wrap;
-  justify-content: flex-start;
-  gap: 4px 12px;
-  margin: 0;
-  font-size: 12px;
-  color: var(--sub);
-}
-.heat.key i {
-  width: 12px;
-  height: 12px;
-  border-radius: 4px;
-  background: var(--c);
 }
 #practise {
   margin: 6px 0 10px;
