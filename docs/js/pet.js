@@ -72,16 +72,17 @@ const PETS = {
   },
 };
 
-// 화이팅할 때 두르는 빨간 머리띠와 번쩍 든 앞발. 앞발은 그림 밖으로 조금 나간다
+// 화이팅할 때 두르는 빨간 머리띠와 살짝 든 앞발
 const HEADBAND = `
   <path d="M10 33L-3 27l3 9-6 7 16-4z" fill="#d6334f"/>
   <path d="M0 26Q50 16 100 26V37Q50 27 0 37z" fill="#d6334f" clip-path="url(#head)"/>`;
 
+// 팔이 길면 사람처럼 보여서, 짧고 통통한 앞발만 볼 옆에 살짝 든다
 const raisedPaw = (paw) => `
-  <path d="M82 80Q99 77 98 56" stroke="#4b3f3c" stroke-width="15"/>
-  <path d="M82 80Q99 77 98 56" stroke="${paw}" stroke-width="9.5"/>
-  <rect x="87" y="37" width="22" height="20" rx="9.5" fill="${paw}" stroke="#4b3f3c" stroke-width="2.8"/>
-  <path d="M94 39v6M99.5 39v6" stroke="#4b3f3c" stroke-width="1.8"/>`;
+  <g transform="rotate(14 86 68)" stroke="#4b3f3c">
+    <rect x="77" y="55" width="19" height="26" rx="9.5" fill="${paw}" stroke-width="2.8"/>
+    <path d="M84 56.5v4M89 56.5v4" stroke-width="1.8"/>
+  </g>`;
 
 const petPicture = ({ paw, face, mouth }, mood) => `
 <svg viewBox="0 0 100 84" aria-hidden="true">
