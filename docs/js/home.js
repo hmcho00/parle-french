@@ -1,6 +1,6 @@
 // 첫 화면 "오늘의 미션": 오늘 할 양, 미션 버튼, 전체 진도 목록
 
-// 오늘 할 양: 걸리는 시간은 문장 수로 어림한다(새 문장 75초, 배우는 중 40초, 복습 25초)
+// 오늘 할 양: 걸리는 시간은 문장 수로 어림한다(새 문장은 외우는 시간까지 75초, 배우다 만 문장 40초, 복습 25초)
 const minutes = (seconds) => Math.max(1, Math.round(seconds / 60));
 
 function todayAmount({ newDialogue, newQueue, reviewQueue }, dialogueToday, reviewedCount) {
@@ -278,6 +278,20 @@ function home() {
           startTrial,
         )
       : null,
+    // 새 대화는 먼저 외우고 나서 시험한다. 외웠는지는 앱이 알 수 없어서 건너뛸 수 있다
+    dialogueToday && newCount
+      ? extraCard(
+          'learn',
+          '먼저 · ' + dialogueName(dialogueToday),
+          '10분 외우기',
+          '듣고 따라 말하며 외워요. 다 외웠으면 아래에서 시험해요.',
+          () => {
+            listenDialogue = dialogueToday;
+            shadowing = true;
+            listen();
+          },
+        )
+      : null,
     dialogueToday
       ? missionCard(
           'new',
@@ -287,7 +301,7 @@ function home() {
             ? newDialogue
               ? `새 문장 ${newCount}개`
               : `남은 문장 ${newCount}개`
-            : '오늘 대화를 다 외웠어요',
+            : '오늘 대화를 다 했어요',
           newCount,
           () => startMission('new'),
         )

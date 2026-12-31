@@ -1,38 +1,20 @@
 // 오늘 무엇을 할지 정하기: 앵키 복습 규칙, 새 대화를 배우는 요일, 오늘 할 문장 줄 세우기
 
-// 새 문장은 1분 뒤, 10분 뒤에 다시 나오고, 그다음부터 날짜 단위로 복습한다
-const STEPS = [1, 10];
-
-// 고른 평가(rating: 0 막힘, 1 버벅, 2 술술)에 따라 문장의 다음 상태를 계산한다
+// 고른 평가(rating: 0 막힘, 1 버벅, 2 술술)에 따라 문장의 다음 상태를 계산한다.
+// 같은 날에는 다시 나오지 않는다. 하루에 여러 번 하는 것보다 다른 날에 다시 떠올리는 것이 오래 남기 때문이다
 function nextState(item, rating, now = Date.now()) {
-  const next = { ...item, t: now };
+  const next = { ...item, t: now, s: 2, k: 0 };
   const day = today();
-  const learn = (step, length) => {
-    next.k = step;
-    next.d = now + length * MINUTE;
+  const comeBackTomorrow = () => {
+    next.v = 1;
+    next.d = day + 1;
     return next;
   };
-  // 1. 아직 배우는 중인 문장: 분 단위로 다시 나온다
+  // 1. 새 문장: 무엇을 골랐든 다음 날 한 번 더 확인한다
   if (item.s !== 2) {
-    next.s = item.s === 3 ? 3 : 1;
-    const steps = item.s === 3 ? [10] : STEPS;
-    if (rating === 0) {
-      return learn(0, steps[0]);
-    }
-    if (rating === 1) {
-      return learn(item.k, item.k === 0 && steps.length > 1 ? 6 : steps[item.k]);
-    }
-    if (item.k + 1 < steps.length) {
-      return learn(item.k + 1, steps[item.k + 1]);
-    }
-    // 마지막 단계에서 술술을 고르면 외운 문장이 되고, 내일부터 날짜 단위로 복습한다
-    next.v = item.s === 3 ? Math.max(1, item.v) : 1;
-    next.s = 2;
-    next.k = 0;
-    next.d = day + next.v;
-    return next;
+    return comeBackTomorrow();
   }
-  // 2. 이미 외운 문장: 날짜 단위로 다시 나온다. late는 예정보다 늦은 날 수
+  // 2. 전에 한 문장: 술술이면 1일, 3일, 8일, 20일, 50일처럼 간격이 늘어난다. late는 예정보다 늦은 날 수
   const late = Math.max(0, day - item.d);
   // 이번 주 누적 복습으로 예정보다 먼저 본 문장: 막히지 않았으면 원래 날짜를 지킨다
   if (item.d > day && rating > 0) {
@@ -41,12 +23,10 @@ function nextState(item, rating, now = Date.now()) {
     }
     return next;
   }
-  // 막힘: 10분 뒤부터 다시 배운다
+  // 막힘: 간격을 처음으로 되돌려 다음 날 다시 나온다
   if (rating === 0) {
-    next.s = 3;
-    next.v = 1;
     next.e = Math.max(1.3, item.e - 0.2);
-    return learn(0, 10);
+    return comeBackTomorrow();
   }
   // 버벅은 간격을 1.2배로, 술술은 쉬움 정도(처음에 2.5)만큼 늘린다
   const hard = Math.max(item.v + 1, Math.round(item.v * 1.2));
@@ -60,11 +40,8 @@ function nextState(item, rating, now = Date.now()) {
   return next;
 }
 
-// 다음에 나올 때를 글로: 10분 뒤, 내일, 3일 뒤, 2달 뒤
+// 다음에 나올 때를 글로: 내일, 3일 뒤, 2달 뒤
 const whenText = (item, dialogue) => {
-  if (item.s !== 2) {
-    return Math.round((item.d - Date.now()) / MINUTE) + '분 뒤';
-  }
   const days = nextReviewDay(dialogue, item.d) - today();
   return days === 1
     ? '내일'
@@ -448,7 +425,7 @@ const mixNumber = (item) => {
 };
 const mixed = (item, other) => mixNumber(item) - mixNumber(other) || byOrder(item, other);
 
-// 지금 할 문장을 세 줄로 나눈다: learning 배우는 중, review 복습, unseen 새 문장
+// 지금 할 문장을 세 줄로 나눈다: learning 예전 규칙(1분, 10분 뒤)으로 배우다 만 문장. 한 번 평가하면 없어진다, review 복습, unseen 새 문장
 function queue() {
   if (!studyDay(today())) {
     return { learning: [], review: [], unseen: [] };

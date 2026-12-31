@@ -120,8 +120,7 @@ function card({ line, state }, earlier, practice) {
     ...(practice
       ? [['남은 문장', practice.left]]
       : [
-          ['새 문장', queued.unseen.length],
-          ['배우는 중', queued.learning.length],
+          ['새 문장', queued.unseen.length + queued.learning.length],
           ['복습', queued.review.length],
         ]
     ).map(([label, btn]) => make('span', {}, label + ' ', make('b', {}, String(btn)))),
@@ -241,10 +240,11 @@ function card({ line, state }, earlier, practice) {
       }
     }),
   );
-  // 녹음하고 막힘, 버벅, 술술까지 골라야 넘어간다. 마이크를 쓸 수 없으면 녹음은 건너뛴다. 되돌아온 카드는 이미 한 것이다
+  // 녹음하고 막힘, 버벅, 술술까지 골라야 넘어간다. 마이크를 쓸 수 없으면 녹음은 건너뛴다. 되돌아온 카드는 이미 한 것이고,
+  // 자주 틀리는 문장 연습은 같은 문장이 여러 번 나와서 녹음을 꼭 하지 않아도 된다
   const missing = () =>
     [
-      !earlier && !micBlocked && !myRecording && mode !== 'live' && '녹음',
+      !earlier && !practice && !micBlocked && !myRecording && mode !== 'live' && '녹음',
       rating === null && '난이도',
     ].filter(Boolean);
   const nextButton = button(
