@@ -85,7 +85,7 @@ function setTimer(minutes) {
   drawTimer();
 }
 
-// 화면에 놓는 타이머 한 줄: 시간 고르기, 남은 시간, 시작과 멈춤
+// 화면에 놓는 타이머: 시간 고르기, 남은 시간, 시작과 멈춤, 그 아래에 점점 줄어드는 바
 function timerRow() {
   const picker = make(
     'select',
@@ -95,6 +95,7 @@ function timerRow() {
     ),
   );
   const clock = make('b', { role: 'timer' });
+  const bar = make('i');
   const startButton = button('', () => (timerEnd ? pauseTimer() : startTimer()));
   drawTimer = () => {
     const left = secondsLeft();
@@ -102,6 +103,7 @@ function timerRow() {
     if (clock.textContent !== text) {
       clock.textContent = text;
     }
+    bar.style.width = (left / (timerMinutes * 60)) * 100 + '%';
     startButton.textContent = timerEnd
       ? '멈춤'
       : !left
@@ -117,5 +119,6 @@ function timerRow() {
     picker,
     clock,
     startButton,
+    make('div', { className: 'left' }, bar),
   );
 }

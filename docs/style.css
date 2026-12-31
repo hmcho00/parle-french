@@ -99,3 +99,5 @@ select{width:100%;font:inherit;font-weight:600;min-height:48px;padding:8px 12px;
 #timer{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;gap:8px;margin-top:12px}#timer b{font-size:26px;text-align:center;font-variant-numeric:tabular-nums}
 /* 듣기·섀도잉의 체크박스: 문장 왼쪽에 두고, 체크를 끈 문장은 흐리게 */
 input[type=checkbox]{width:22px;height:22px;margin:0;accent-color:var(--main);cursor:pointer}.lines li:has(input){display:grid;grid-template-columns:32px minmax(0,1fr);align-items:center}.lines li:has(input:not(:checked)) button{opacity:.45}#checkAll{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:10px;font-size:15px;color:var(--sub);cursor:pointer}#checkAll+.lines{margin-top:0}
+/* 타이머 아래의 체리색 바. 1초마다 줄어드는 것이 끊겨 보이지 않게 이어 준다 */
+#timer .left{grid-column:1/-1;height:10px;border-radius:5px;background:var(--btn);overflow:hidden}#timer .left i{display:block;height:100%;border-radius:5px;background:light-dark(#c2264b,#f2708c);transition:width 1s linear}
