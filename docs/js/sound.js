@@ -125,19 +125,19 @@ const stopSound = () => {
 };
 
 // 고친 글과 음성이 없는 문장은 원어민 음성이 없어서 기기에 든 기계 음성으로 읽는다
-const readAloud = (text, onEnd, rate = speed, voiceName = language.voice) => {
+const readAloud = (text, onEnd, rate = speed) => {
   stopSound();
   if (!window.speechSynthesis) {
     onEnd?.();
     return msg('이 브라우저에는 읽어 주는 음성이 없어요.');
   }
   const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = voiceName;
+  utterance.lang = language.voice;
   utterance.onend = utterance.onerror = (event) => onEnd?.(event);
   utterance.rate = rate;
   const voice = speechSynthesis
     .getVoices()
-    .find((item) => item.lang.replace('_', '-').startsWith(voiceName));
+    .find((item) => item.lang.replace('_', '-').startsWith(language.voice));
   if (voice) {
     utterance.voice = voice;
   }
