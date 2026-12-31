@@ -95,36 +95,65 @@ function studyHeatmap() {
 // 문장이 이만큼은 모여야 비율을 믿을 만하다
 const ENOUGH = 10;
 
-// 점 하나가 문장 하나: 초록은 술술, 주황은 버벅이나 막힘. 아직 모자라면 빈 점으로 채운다
-const dots = (pairs) =>
-  make(
-    'p',
-    { className: 'dots', 'aria-hidden': 'true' },
-    ...pairs.map(({ after }) => make('i', { className: after === 2 ? 'good' : 'bad' })),
-    ...Array.from({ length: Math.max(0, ENOUGH - pairs.length) }, () => make('i')),
+// 점 하나가 문장 하나: 초록은 술술, 주황은 버벅이나 막힘. 아직 모자라면 빈 점으로 채운다.
+// 점 아래에는 색마다 무슨 뜻이고 몇 개인지 적는다
+function dots(pairs) {
+  const good = pairs.filter(({ after }) => after === 2).length;
+  const label = (className, text, count) =>
+    make('span', {}, make('i', { className }), `${text} ${count}`);
+  return make(
+    'div',
+    {},
+    make(
+      'p',
+      { className: 'dots', 'aria-hidden': 'true' },
+      ...pairs.map(({ after }) => make('i', { className: after === 2 ? 'good' : 'bad' })),
+      ...Array.from({ length: Math.max(0, ENOUGH - pairs.length) }, () => make('i')),
+    ),
+    pairs.length
+      ? make(
+          'p',
+          { className: 'means' },
+          label('good', '다시 해도 술술', good),
+          label('bad', '막히거나 버벅', pairs.length - good),
+        )
+      : null,
   );
+}
 
-// 1. 내 판단이 맞았나: 술술이라고 고른 문장이 다음에 했을 때도 술술이었는지. 최근 20번만 본다
+// 1. 내 판단이 맞았나: 술술이라고 고른 문장이 다음에 했을 때도 술술이었는지. 최근 20번만 본다.
+// 숫자를 보고 스스로 뜻을 찾지 않아도 되게, 결론을 먼저 말하고 무엇을 할지 한 줄로 알려 준다
 function judgement(pairs) {
   const said = pairs.filter(({ before }) => before === 2).slice(-20);
-  const kept = said.filter(({ after }) => after === 2).length;
-  const ratio = kept / said.length;
-  const enough = said.length >= ENOUGH;
-  const [mood, advice] = !enough
-    ? ['calm', `아직 모으는 중이에요. ${ENOUGH - said.length}번만 더 복습하면 알려 드릴게요.`]
-    : ratio >= 0.85
-      ? ['happy', '판단이 잘 맞아요. 지금 기준대로 고르면 돼요.']
-      : ratio >= 0.6
-        ? ['calm', '대체로 맞아요. 헷갈릴 때는 버벅을 고르세요.']
-        : ['slow', '술술을 조금 더 엄격하게 골라 보세요. 그러면 약한 문장이 더 자주 나와요.'];
+  const early = said.filter(({ after }) => after < 2).length;
+  const ratio = 1 - early / said.length;
+  const [mood, result, advice] =
+    said.length < ENOUGH
+      ? [
+          'calm',
+          '내 술술이 맞는지 알아보는 중이에요',
+          `술술이라고 한 문장을 ${ENOUGH - said.length}번 더 복습하면 알려 드릴게요.`,
+        ]
+      : ratio >= 0.85
+        ? ['happy', '내 술술은 믿어도 돼요', '지금 기준대로 고르면 돼요.']
+        : ratio >= 0.6
+          ? [
+              'calm',
+              `술술 ${said.length}번 중 ${early}번은 아직 덜 외운 거였어요`,
+              '헷갈리면 버벅을 고르세요. 더 빨리 다시 나와요.',
+            ]
+          : [
+              'slow',
+              '술술을 너무 빨리 고르고 있어요',
+              '한 번도 멈추지 않았을 때만 술술을 고르세요. 약한 문장이 더 자주 나와요.',
+            ];
   return make(
     'div',
     { className: 'panel ask-me' },
     pet(mood),
-    make('p', { className: 'say' }, '술술이라고 한 문장이 다음에도 술술이었나요?'),
-    enough ? make('p', { className: 'score' }, make('b', {}, kept), ` / ${said.length}번`) : null,
-    dots(said),
+    make('p', { className: 'result' }, result),
     make('p', { className: 'sub' }, advice),
+    dots(said),
   );
 }
 
@@ -172,16 +201,20 @@ function longMemory(pairs) {
     ...new Map(pairs.filter(({ gap }) => gap >= 7).map((pair) => [pair.line, pair])).values(),
   ];
   const kept = late.filter(({ after }) => after === 2).length;
-  const enough = late.length >= ENOUGH;
   return make(
     'div',
     { className: 'panel' },
-    make('p', { className: 'say' }, '7일 넘게 지나 다시 했을 때 술술 말한 문장'),
-    enough ? make('p', { className: 'score' }, make('b', {}, kept), ` / ${late.length}문장`) : null,
+    make(
+      'p',
+      { className: 'result' },
+      late.length < ENOUGH
+        ? '일주일 뒤에도 말할 수 있는지 알아보는 중이에요'
+        : `일주일 뒤에도 ${late.length}문장 중 ${kept}문장을 말했어요`,
+    ),
+    late.length < ENOUGH
+      ? make('p', { className: 'sub' }, `7일 넘게 지나 다시 한 문장 ${late.length} / ${ENOUGH}`)
+      : null,
     dots(late),
-    enough
-      ? null
-      : make('p', { className: 'sub' }, `아직 모으는 중이에요. ${late.length} / ${ENOUGH}문장`),
   );
 }
 

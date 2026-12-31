@@ -1501,21 +1501,11 @@ dialog::backdrop {
   right: 24px;
   bottom: calc(100% - 7px);
 }
-.say {
-  margin: 8px 0 0;
-  font-size: 15px;
-  font-weight: 700;
-}
-.score {
-  margin: 2px 0 0;
-  font-size: 15px;
-  color: var(--sub);
-}
-.score b {
-  font-size: 32px;
+.result {
+  margin: 10px 0 0;
+  font-size: 18px;
   font-weight: 800;
-  line-height: 1.3;
-  color: var(--ink);
+  line-height: 1.4;
 }
 /* 한 줄에 열 개라서 세기 쉽다 */
 .dots {
@@ -1524,16 +1514,34 @@ dialog::backdrop {
   gap: 7px 9px;
   margin: 10px 0;
 }
-.dots i {
+.means {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: var(--sub);
+}
+.means span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.dots i,
+.means i {
   width: 14px;
   height: 14px;
   border-radius: 50%;
   background: var(--btn);
 }
-.dots .good {
+.means i {
+  width: 10px;
+  height: 10px;
+}
+.good.good {
   background: #4fa765;
 }
-.dots .bad {
+.bad.bad {
   background: #eba14d;
 }
 
