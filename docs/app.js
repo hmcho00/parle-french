@@ -12,6 +12,7 @@ const appFiles = [
   'js/home.js', // 첫 화면
   'js/calendar.js', // 인증 달력과 계획표
   'js/card.js', // 학습 카드
+  'js/cat.js', // 듣기·섀도잉 탭의 고양이 그림
   'js/listen.js', // 듣기·섀도잉 탭
   'js/talk-data.js', // 토크 질문과 단어
   'js/talk.js', // 토크 탭

@@ -225,7 +225,7 @@ function lesson(dialogue, back, only = 'all') {
       ),
     ),
   );
-  const showText = (value) => (list.className = 'lines v-' + value);
+  const showText = (value) => (list.className = `lines v-${value}${isListenTab ? ' flat' : ''}`);
   const viewPicker = make(
     'div',
     { className: 'seg eye', role: 'group', 'aria-label': '글 보기' },
@@ -304,8 +304,16 @@ function lesson(dialogue, back, only = 'all') {
           { id: 'list' },
         )
       : null,
-    make('p', { className: 'sub' }, dialogueLabel(dialogue)),
-    dialoguePicker || make('h1', {}, dialogue.t),
+    isListenTab
+      ? make(
+          'div',
+          { className: 'choose' },
+          make('p', { className: 'sub' }, dialogueLabel(dialogue)),
+          peekingCat(),
+          dialoguePicker,
+        )
+      : make('p', { className: 'sub' }, dialogueLabel(dialogue)),
+    isListenTab ? null : make('h1', {}, dialogue.t),
     isListenTab ? timerRow() : null,
     isListenTab ? player : null,
     isListenTab && isRated ? ratingPicker : null,

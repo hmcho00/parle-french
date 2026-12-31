@@ -45,7 +45,7 @@
 5. [`docs/js/schedule.js`](docs/js/schedule.js): 앵키 규칙과 오늘 할 것 정하기. `nextState`가 막힘, 버벅, 술술에 따라 다음 날짜를 계산합니다.
 6. [`docs/js/card.js`](docs/js/card.js): 학습 카드. 버튼을 만들고, 누르면 상태를 바꾸고, `draw()`로 다시 그립니다.
 7. [`docs/js/sound.js`](docs/js/sound.js): 소리 듣기와 녹음.
-8. 나머지: [`home.js`](docs/js/home.js) 첫 화면, [`calendar.js`](docs/js/calendar.js) 달력과 계획표, [`holidays.js`](docs/js/holidays.js) 공휴일, [`listen.js`](docs/js/listen.js) 듣기, [`timer.js`](docs/js/timer.js) 외우기 타이머, [`talk.js`](docs/js/talk.js) 토크, [`talk-data.js`](docs/js/talk-data.js) 토크 질문, [`real.js`](docs/js/real.js) 실전 말하기, [`progress.js`](docs/js/progress.js) 진도 저장, [`upload.js`](docs/js/upload.js) 대화 파일, [`start.js`](docs/js/start.js) 앱 켜기.
+8. 나머지: [`home.js`](docs/js/home.js) 첫 화면, [`calendar.js`](docs/js/calendar.js) 달력과 계획표, [`holidays.js`](docs/js/holidays.js) 공휴일, [`listen.js`](docs/js/listen.js) 듣기, [`cat.js`](docs/js/cat.js) 고양이 그림, [`timer.js`](docs/js/timer.js) 외우기 타이머, [`talk.js`](docs/js/talk.js) 토크, [`talk-data.js`](docs/js/talk-data.js) 토크 질문, [`real.js`](docs/js/real.js) 실전 말하기, [`progress.js`](docs/js/progress.js) 진도 저장, [`upload.js`](docs/js/upload.js) 대화 파일, [`start.js`](docs/js/start.js) 앱 켜기.
 
 화면의 색과 크기는 `docs/style.css`, 로그인과 온라인 저장은 `src/cloud.js`에 있습니다. `docs/cloud.js`는 `npm run build`가 자동으로 만든 파일이라 읽지 않아도 됩니다. 접근 규칙은 `firestore.rules`에 있습니다.
 
