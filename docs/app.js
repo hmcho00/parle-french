@@ -14,6 +14,7 @@ const appFiles = [
   'js/listen.js', // 듣기·섀도잉 탭
   'js/talk-data.js', // 토크 질문과 단어
   'js/talk.js', // 토크 탭
+  'js/real.js', // 실전 말하기 탭
   'js/stats.js', // 진도 평가 탭
   'js/start.js', // 앱 켜기(항상 마지막)
 ];
