@@ -85,7 +85,7 @@ function setTimer(minutes) {
   drawTimer();
 }
 
-// 화면에 놓는 타이머: 시간 고르기, 남은 시간, 시작과 멈춤, 그 아래에 점점 줄어드는 바
+// 화면에 놓는 타이머: 시간 고르기, 남은 시간, 시작과 멈춤. 시간의 바탕색이 점점 줄어든다
 function timerRow() {
   const picker = make(
     'select',
@@ -117,8 +117,7 @@ function timerRow() {
     'div',
     { id: 'timer', role: 'group', 'aria-label': '외우기 타이머' },
     picker,
-    clock,
+    make('div', { className: 'left' }, bar, clock),
     startButton,
-    make('div', { className: 'left' }, bar),
   );
 }
