@@ -283,11 +283,12 @@ function home() {
       ? extraCard(
           'learn',
           '먼저 · ' + dialogueName(dialogueToday),
-          '10분 외우기',
+          `${timerMinutes}분 외우기`,
           '듣고 따라 말하며 외워요. 다 외웠으면 아래에서 시험해요.',
           () => {
             listenDialogue = dialogueToday;
             shadowing = true;
+            startTimer();
             listen();
           },
         )
