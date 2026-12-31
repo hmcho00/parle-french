@@ -1,4 +1,4 @@
-// "진도 평가" 탭: 매일 공부했는지와 술술·버벅·막힘 비율
+// "진도 평가" 탭: 내 판단이 맞았는지, 다음에 무엇을 할지, 오래 기억하는지, 꾸준히 했는지
 
 // 잔디의 진하기: 0 안 함, 1 일부만 함, 2 오늘의 미션을 끝냄, 3 미션을 끝내고 토크도 함.
 // 하루 양은 앱의 일정이 정하므로, 문장 수가 아니라 할 일을 했는지로 정한다
@@ -92,95 +92,113 @@ function studyHeatmap() {
   );
 }
 
-// 술술, 버벅, 막힘 비율 막대
-function ratingBar(cardIds, ratings) {
-  const counts = [2, 1, 0].map((rating) => cardIds.filter((id) => ratings[id] === rating).length);
-  const all = [
-    ['술술', counts[0], 'p2'],
-    ['버벅', counts[1], 'p1'],
-    ['막힘', counts[2], 'p0'],
-    ['표시 전', cardIds.length - counts[0] - counts[1] - counts[2], ''],
-  ].filter((part) => part[1]);
+// 문장이 이만큼은 모여야 비율을 믿을 만하다
+const ENOUGH = 10;
+
+// 점 하나가 문장 하나: 초록은 술술, 주황은 버벅이나 막힘. 아직 모자라면 빈 점으로 채운다
+const dots = (pairs) =>
+  make(
+    'p',
+    { className: 'dots', 'aria-hidden': 'true' },
+    ...pairs.map(({ after }) => make('i', { className: after === 2 ? 'good' : 'bad' })),
+    ...Array.from({ length: Math.max(0, ENOUGH - pairs.length) }, () => make('i')),
+  );
+
+// 1. 내 판단이 맞았나: 술술이라고 고른 문장이 다음에 했을 때도 술술이었는지. 최근 20번만 본다
+function judgement(pairs) {
+  const said = pairs.filter(({ before }) => before === 2).slice(-20);
+  const kept = said.filter(({ after }) => after === 2).length;
+  const ratio = kept / said.length;
+  const enough = said.length >= ENOUGH;
+  const [mood, advice] = !enough
+    ? ['calm', `아직 모으는 중이에요. ${ENOUGH - said.length}번만 더 복습하면 알려 드릴게요.`]
+    : ratio >= 0.85
+      ? ['happy', '판단이 잘 맞아요. 지금 기준대로 고르면 돼요.']
+      : ratio >= 0.6
+        ? ['calm', '대체로 맞아요. 헷갈릴 때는 버벅을 고르세요.']
+        : ['slow', '술술을 조금 더 엄격하게 골라 보세요. 그러면 약한 문장이 더 자주 나와요.'];
   return make(
-    'span',
-    { className: 'mk' },
-    make(
-      'span',
-      { className: 'bar' },
-      ...all.map(([, count, className]) => {
-        const part = make('i', { className });
-        part.style.flexGrow = count;
-        return part;
-      }),
-    ),
-    make('small', {}, all.map(([label, count]) => label + ' ' + count).join(' · ')),
+    'div',
+    { className: 'panel ask-me' },
+    pet(mood),
+    make('p', { className: 'say' }, '술술이라고 한 문장이 다음에도 술술이었나요?'),
+    enough ? make('p', { className: 'score' }, make('b', {}, kept), ` / ${said.length}번`) : null,
+    dots(said),
+    make('p', { className: 'sub' }, advice),
   );
 }
 
-// 진도 평가 화면을 그린다
+// 2. 다음에 할 것: 술술이라고 했다가 다음에 막히거나 버벅인 문장이 먼저, 모자라면 자주 틀리는 문장. 세 개까지만
+function nextToDo(pairs) {
+  const latest = new Map(pairs.map((pair) => [pair.line, pair]));
+  const surprises = [...latest.values()]
+    .filter(({ before, after }) => before === 2 && after < 2)
+    .sort((a, b) => a.after - b.after || b.day - a.day)
+    .map(({ line, after }) => ({
+      line,
+      why: `술술이라고 했는데 다음에 ${after ? '버벅였어요' : '막혔어요'}`,
+    }));
+  const often = hardLines()
+    .filter(({ line }) => !surprises.some((item) => item.line === line))
+    .map(({ line, missed, slow }) => ({
+      line,
+      why: [missed && `막힘 ${missed}번`, slow && `버벅 ${slow}번`].filter(Boolean).join(' · '),
+    }));
+  const chosen = [...surprises, ...often].slice(0, 3);
+  if (!chosen.length) {
+    return make(
+      'div',
+      { className: 'panel' },
+      make('p', { className: 'sub' }, '지금은 따로 연습할 문장이 없어요.'),
+    );
+  }
+  return make(
+    'div',
+    { className: 'panel' },
+    ...chosen.map(({ line, why }) =>
+      make('div', { className: 'then' }, make('b', {}, line.ko), make('small', {}, why)),
+    ),
+    button(`${chosen.length}문장 연습하기`, () => practise(chosen.map(({ line }) => line)), {
+      id: 'practise',
+      className: 'main',
+    }),
+  );
+}
+
+// 3. 오래 기억하나: 7일 넘게 지나 다시 했을 때 술술이었는지. 문장마다 가장 최근 것 하나만 센다.
+// 외운 날에 잘한 것은 오래 기억한다는 뜻이 아니라서 세지 않는다
+function longMemory(pairs) {
+  const late = [
+    ...new Map(pairs.filter(({ gap }) => gap >= 7).map((pair) => [pair.line, pair])).values(),
+  ];
+  const kept = late.filter(({ after }) => after === 2).length;
+  const enough = late.length >= ENOUGH;
+  return make(
+    'div',
+    { className: 'panel' },
+    make('p', { className: 'say' }, '7일 넘게 지나 다시 했을 때 술술 말한 문장'),
+    enough ? make('p', { className: 'score' }, make('b', {}, kept), ` / ${late.length}문장`) : null,
+    dots(late),
+    enough
+      ? null
+      : make('p', { className: 'sub' }, `아직 모으는 중이에요. ${late.length} / ${ENOUGH}문장`),
+  );
+}
+
+// 진도 평가 화면을 그린다. 내 판단 → 다음에 할 것 → 성과 → 꾸준함 순서
 function stats() {
   discardRecording();
   stopSound();
-  const all = allCards();
-  const day = today();
-  const totalLines = pack.dialogues.reduce(
-    (daysAgo, dialogue) => daysAgo + dialogue.lines.length,
-    0,
-  );
-  const longKept = all.filter((item) => item.state.s === 2 && item.state.v >= 21).length;
-  const memorized = all.filter((item) => item.state.s === 2).length;
-  const ratings = lastRatings();
-  const history = [
-    ['지금', 0],
-    ['3일 전', 3],
-    ['7일 전', 7],
-  ].map(([label, daysAgo]) => {
-    const ratingsThen = lastRatings(day - daysAgo);
-    const ids = Object.keys(ratingsThen);
-    return make(
-      'div',
-      { className: 'then' },
-      make('b', {}, label),
-      ids.length ? ratingBar(ids, ratingsThen) : make('small', {}, '기록이 없어요'),
-    );
-  });
+  const pairs = ratingPairs();
   show(
     make('h1', {}, '진도 평가'),
-    make(
-      'div',
-      { className: 'big' },
-      ...[
-        ['배운 대화', `${startedDialogues().length}/${pack.dialogues.length}`],
-        ['외운 문장', `${memorized}/${totalLines}`],
-        ['오래 기억', String(longKept)],
-      ].map(([label, b]) => make('div', {}, make('b', {}, b), label)),
-    ),
-    make('p', { className: 'sub' }, '오래 기억은 복습 간격이 21일을 넘은 문장이에요.'),
-    make('h2', { className: 'wk' }, '학습 잔디'),
+    judgement(pairs),
+    make('h2', { className: 'wk' }, '그래서 다음에 할 것'),
+    nextToDo(pairs),
+    make('h2', { className: 'wk' }, '오래 기억하고 있나요?'),
+    longMemory(pairs),
+    make('h2', { className: 'wk' }, '꾸준히 하고 있나요?'),
     studyHeatmap(),
-    make('h2', { className: 'wk' }, pack.dialogues[0].chapter ? '챕터별 평가' : '대화별 평가'),
-    startedDialogues().length
-      ? make(
-          'div',
-          { className: 'panel', id: 'each' },
-          ...byChapter(startedDialogues()).flatMap(({ title, group }) => [
-            title ? make('h3', {}, title) : '',
-            ...group.map((dialogue) =>
-              make(
-                'div',
-                { className: 'then' },
-                make('b', {}, dialogueName(dialogue)),
-                ratingBar(
-                  dialogue.lines.map((sentence) => sentence.id),
-                  ratings,
-                ),
-              ),
-            ),
-          ]),
-        )
-      : make('p', { className: 'sub' }, '첫 대화를 배우면 여기에 나와요.'),
-    make('h2', { className: 'wk' }, '술술, 버벅, 막힘 변화'),
-    make('div', { className: 'panel', id: 'past' }, ...history),
   );
   tab('eval');
   // 계획이 길어 옆으로 넘칠 때는 오늘이 보이는 곳부터 보여 준다

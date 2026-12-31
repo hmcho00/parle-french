@@ -379,6 +379,7 @@ function card({ line, state }, earlier, practice) {
     ),
     make('div', { className: 'row' }, recordButton, listenButton, alternateButton),
     make('div', { className: 'row g' }, ...ratingButtons),
+    make('p', { className: 'sub rule' }, '멈추지 않고 답과 같은 뜻으로 말했으면 술술이에요.'),
     make('div', { className: 'row nav' }, previousButton, nextButton),
   );
   tab('mis');
