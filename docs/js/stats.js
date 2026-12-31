@@ -19,77 +19,66 @@ function describeDay(day) {
     .join(' · ');
 }
 
-// 공부 달력: 한 달씩 보여 주고 미션을 끝낸 날만 한 가지 색으로 칠한다.
-// 일부만 했거나 토크를 한 것은 날짜를 누르면 아래에 글로 나온다
+// 공부 달력: 석 달을 나란히 놓는다. 보통 달력처럼 가로 한 줄이 한 주이고, 미션을 끝낸 날만 한 가지 색으로 칠한다.
+// 한 줄에 여러 달을 이어 붙이면 두 달에 걸친 주가 헷갈려서 달마다 나눈다.
+// 칸이 작아서 날짜는 적지 않고, 누르면 아래에 그날 한 것과 함께 나온다
 function studyCalendar() {
   const day = today();
   const first = firstDay();
-  // day가 있는 달의 1일. offset이 1이면 다음 달 1일
+  // date가 있는 달의 1일. offset이 1이면 다음 달 1일
   const monthStart = (date, offset = 0) => {
     const at = new Date(date * DAY);
     return Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + offset, 1) / DAY;
   };
-  let month = monthStart(day);
-  let selected = day;
-  const body = make('div', { id: 'month-days' });
-  const draw = () => {
-    const end = monthStart(month, 1);
-    const move = (text, name, offset, disabled) =>
-      button(
-        text,
-        () => {
-          month = monthStart(month, offset);
-          draw();
-        },
-        { 'aria-label': name, disabled },
-      );
-    const cells = Array.from({ length: end - month }, (_, index) => {
-      const date = month + index;
-      const done = missionDone(date);
-      return button(
-        String(index + 1),
-        () => {
-          selected = date;
-          draw();
-        },
-        {
-          className: [
-            done && 'done',
-            date === day && 'today',
-            (isRest(date) || date < first) && !done && 'off',
-          ]
-            .filter(Boolean)
-            .join(' '),
-          disabled: date > day || date < first,
-          'aria-label': describeDay(date),
-          'aria-pressed': String(date === selected),
-        },
-      );
-    });
-    body.replaceChildren(
+  const detail = make(
+    'p',
+    { className: 'sub', role: 'status' },
+    day < startDay() ? `${dateName(startDay())}부터 채워져요.` : describeDay(day),
+  );
+  let pressed = null;
+  const dayCell = (date) => {
+    const done = missionDone(date);
+    const cell = button(
+      '',
+      () => {
+        pressed?.setAttribute('aria-pressed', false);
+        pressed = cell;
+        cell.setAttribute('aria-pressed', true);
+        detail.textContent = describeDay(date);
+      },
+      {
+        // 시작하기 전도 쉬는 날처럼 비워 둔다. 빠진 날로 보이지 않게
+        className: done
+          ? 'done'
+          : isRest(date) || date < startDay()
+            ? 'rest'
+            : date > day
+              ? 'later'
+              : '',
+        disabled: date > day || date < first,
+        'aria-label': describeDay(date),
+      },
+    );
+    cell.classList.toggle('today', date === day);
+    return cell;
+  };
+  const monthBox = (start) =>
+    make(
+      'div',
+      {},
+      make('b', {}, `${+dateText(start).slice(5, 7)}월`),
       make(
         'div',
-        { className: 'mon' },
-        move('‹', '지난달', -1, month <= first),
-        make('b', {}, `${dateText(month).slice(0, 4)}년 ${+dateText(month).slice(5, 7)}월`),
-        move('›', '다음 달', 1, end > day),
-      ),
-      make(
-        'div',
-        { className: 'cal study' },
-        ...[...'일월화수목금토'].map((name) => make('small', {}, name)),
+        { className: 'days' },
         // 1일 앞의 빈 칸
-        ...Array.from({ length: new Date(month * DAY).getUTCDay() }, () => make('i')),
-        ...cells,
-      ),
-      make(
-        'p',
-        { className: 'sub', role: 'status' },
-        day < startDay() ? `${dateName(startDay())}부터 채워져요.` : describeDay(selected),
+        ...Array.from({ length: new Date(start * DAY).getUTCDay() }, () => make('i')),
+        ...Array.from({ length: monthStart(start, 1) - start }, (_, index) =>
+          dayCell(start + index),
+        ),
       ),
     );
-  };
-  draw();
+  // 이번 달까지 석 달. 시작한 지 얼마 안 됐으면 시작한 달부터 석 달
+  const from = Math.max(monthStart(day, -2), monthStart(first));
   // 얼마나 꾸준히 했는지. 오늘은 끝낸 뒤에만 센다
   const studyDays = Array.from(
     { length: Math.max(0, day - startDay() + 1) },
@@ -102,7 +91,8 @@ function studyCalendar() {
     studyDays.length
       ? make('p', { id: 'steady' }, `공부하는 날 ${studyDays.length}일 중 ${doneDays}일 미션 완료`)
       : null,
-    body,
+    make('div', { className: 'study' }, ...[0, 1, 2].map((n) => monthBox(monthStart(from, n)))),
+    detail,
   );
 }
 
