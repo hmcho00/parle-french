@@ -90,14 +90,14 @@ function hardList() {
 }
 
 // 고른 문장만 연습한다. 술술이 나온 문장은 빠지고, 막힘과 버벅은 맨 뒤로 가서 다시 나온다.
-// 연습이라서 복습 날짜와 학습 기록은 바꾸지 않는다. 다 하거나 그만하면 done으로 간다
+// 연습이라서 복습 날짜와 학습 기록은 바꾸지 않는다. 아직 안 배운 대화면 state가 없다. 다 하거나 그만하면 done으로 간다
 function practise(lines, done, total = lines.length) {
   if (!lines.length) {
     done();
     return msg('고른 문장을 모두 술술 말했어요!');
   }
   const [line, ...others] = lines;
-  card({ line, state: progress[line.dialogue.id].c[line.id] }, null, {
+  card({ line, state: progress[line.dialogue.id]?.c[line.id] }, null, {
     left: lines.length,
     total,
     stop: done,

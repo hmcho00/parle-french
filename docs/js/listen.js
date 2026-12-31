@@ -330,9 +330,10 @@ function lesson(dialogue, back, only = 'all') {
     isListenTab ? null : make('h1', {}, dialogue.t),
     isListenTab ? timerRow() : null,
     isListenTab ? player : null,
-    dialogue.isPicked
+    // 듣고 따라 한 다음에는 안 보고 말해 본다. 연습이라서 복습 날짜와 진도 평가는 바꾸지 않는다
+    isListenTab
       ? button(
-          '카드로 말하고 평가하기',
+          '카드로 연습하기',
           () => {
             const checked = lines.filter(isChecked);
             if (!checked.length) {

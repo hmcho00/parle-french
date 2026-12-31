@@ -898,9 +898,9 @@ dialog::backdrop {
   color: var(--ink);
   clip-path: none;
 }
-/* 시험일은 눈에 띄게 노란 바탕 */
+/* 시험일은 복습과 같은 연한 톤의 빨강 */
 .pa.exam {
-  background: var(--so);
+  background: var(--no);
 }
 .pw {
   margin: 12px 0 10px;
