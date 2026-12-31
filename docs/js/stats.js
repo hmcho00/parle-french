@@ -3,93 +3,74 @@
 // 그날 오늘의 미션을 끝냈는지
 const missionDone = (day) => !!records[day]?.a;
 
-// 그날 한 것을 글로. 예: 12월 31일 목요일 · 미션 일부 · 14문장
-function describeDay(day) {
-  const count = spokenCount(day);
-  const talked = records[day]?.l;
-  const mission = missionDone(day)
-    ? '미션 완료'
-    : isRest(day)
-      ? '쉬는 날'
-      : count || talked
-        ? '미션 일부'
-        : '기록 없음';
-  return [dateName(day), mission, talked && '토크', count && `${count}문장`]
-    .filter(Boolean)
-    .join(' · ');
-}
-
-// 공부 달력: 한 달씩 보여 주고 미션을 끝낸 날만 한 가지 색으로 칠한다.
-// 일부만 했거나 토크를 한 것은 날짜를 누르면 아래에 글로 나온다
-function studyCalendar() {
+// 학습 잔디: 공부를 시작한 주부터 계획이 끝나는 주까지 하루에 한 칸. 세로는 요일, 가로는 주.
+// 미션을 끝낸 날만 한 가지 색으로 칠한다. 칸을 누르면 날짜와 그날 한 것이 아래에 나온다
+function studyHeatmap() {
   const day = today();
-  const first = firstDay();
-  // day가 있는 달의 1일. offset이 1이면 다음 달 1일
-  const monthStart = (date, offset = 0) => {
-    const at = new Date(date * DAY);
-    return Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + offset, 1) / DAY;
+  const first = sundayOf(Math.min(startDay(), ...Object.keys(records).map(Number)));
+  const last = sundayOf(Math.max(day, ...schedule().values())) + 6;
+  const detail = make('p', { className: 'sub', id: 'heat-day', role: 'status' });
+  const describe = (date) => {
+    if (date > day) {
+      return dateName(date) + (isRest(date) ? ' · 쉬는 날' : '');
+    }
+    const count = spokenCount(date);
+    const what = [
+      missionDone(date)
+        ? '미션 완료'
+        : isRest(date)
+          ? '쉬는 날'
+          : count || records[date]?.l
+            ? '미션 일부'
+            : '기록 없음',
+      records[date]?.l && '토크',
+      count && `${count}문장`,
+    ];
+    return [dateName(date), ...what.filter(Boolean)].join(' · ');
   };
-  let month = monthStart(day);
-  let selected = day;
-  const body = make('div', { id: 'month-days' });
-  const draw = () => {
-    const end = monthStart(month, 1);
-    const move = (text, name, offset, disabled) =>
-      button(
-        text,
-        () => {
-          month = monthStart(month, offset);
-          draw();
-        },
-        { 'aria-label': name, disabled },
-      );
-    const cells = Array.from({ length: end - month }, (_, index) => {
-      const date = month + index;
-      const done = missionDone(date);
-      return button(
-        String(index + 1),
-        () => {
-          selected = date;
-          draw();
-        },
-        {
-          className: [
-            done && 'done',
-            date === day && 'today',
-            (isRest(date) || date < first) && !done && 'off',
-          ]
-            .filter(Boolean)
-            .join(' '),
-          disabled: date > day || date < first,
-          'aria-label': describeDay(date),
-          'aria-pressed': String(date === selected),
-        },
-      );
-    });
-    body.replaceChildren(
-      make(
-        'div',
-        { className: 'mon' },
-        move('‹', '지난달', -1, month <= first),
-        make('b', {}, `${dateText(month).slice(0, 4)}년 ${+dateText(month).slice(5, 7)}월`),
-        move('›', '다음 달', 1, end > day),
-      ),
-      make(
-        'div',
-        { className: 'cal study' },
-        ...[...'일월화수목금토'].map((name) => make('small', {}, name)),
-        // 1일 앞의 빈 칸
-        ...Array.from({ length: new Date(month * DAY).getUTCDay() }, () => make('i')),
-        ...cells,
-      ),
-      make(
-        'p',
-        { className: 'sub', role: 'status' },
-        day < startDay() ? `${dateName(startDay())}부터 채워져요.` : describeDay(selected),
-      ),
+  const cells = [];
+  let pressed = null;
+  for (let date = first; date <= last; date++) {
+    const row = date - sundayOf(date) + 2;
+    const column = (date - first - (row - 2)) / 7 + 2;
+    // 새 달에 처음 시작하는 주 위에 몇 월인지 적는다. 12월 27일~1월 2일처럼 두 달에 걸친 주는 앞 달에 둔다
+    if (row === 2 && (date === first || +dateText(date).slice(8) <= 7)) {
+      const month = make('small', {}, `${+dateText(date).slice(5, 7)}월`);
+      month.style.gridArea = `1 / ${column} / 2 / span 3`;
+      cells.push(month);
+    }
+    const isFuture = date > day;
+    const isDone = !isFuture && missionDone(date);
+    const cell = button(
+      '',
+      () => {
+        pressed?.setAttribute('aria-pressed', false);
+        pressed = cell;
+        cell.setAttribute('aria-pressed', true);
+        detail.textContent = describe(date);
+      },
+      {
+        className: isDone ? 'done' : isRest(date) ? 'rest' : isFuture ? 'later' : '',
+        disabled: date < startDay() && !records[date],
+        'aria-label': describe(date),
+      },
     );
-  };
-  draw();
+    cell.style.gridArea = `${row} / ${column}`;
+    if (date === day) {
+      cell.classList.add('today');
+    }
+    cells.push(cell);
+  }
+  for (const [name, row] of [
+    ['월', 3],
+    ['수', 5],
+    ['금', 7],
+  ]) {
+    const label = make('small', { className: 'weekday' }, name);
+    label.style.gridArea = `${row} / 1`;
+    cells.push(label);
+  }
+  detail.textContent = day < startDay() ? `${dateName(startDay())}부터 채워져요.` : describe(day);
   // 얼마나 꾸준히 했는지. 오늘은 끝낸 뒤에만 센다
   const studyDays = Array.from(
     { length: Math.max(0, day - startDay() + 1) },
@@ -98,11 +79,12 @@ function studyCalendar() {
   const doneDays = studyDays.filter(missionDone).length;
   return make(
     'div',
-    { className: 'panel' },
+    { className: 'panel', id: 'heat' },
     studyDays.length
       ? make('p', { id: 'steady' }, `공부하는 날 ${studyDays.length}일 중 ${doneDays}일 미션 완료`)
       : null,
-    body,
+    make('div', { className: 'heat grid' }, ...cells),
+    detail,
   );
 }
 
@@ -187,8 +169,10 @@ function stats() {
     make('h1', {}, '진도 평가'),
     overall(),
     make('h2', { className: 'wk' }, '꾸준히 하고 있나요?'),
-    studyCalendar(),
+    studyHeatmap(),
   );
   tab('eval');
+  // 계획이 길어 옆으로 넘칠 때는 오늘이 보이는 곳부터 보여 준다
+  document.querySelector('.heat .today')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   scrollTo(0, 0);
 }
