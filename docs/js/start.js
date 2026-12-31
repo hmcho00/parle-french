@@ -25,7 +25,8 @@ async function startApp() {
       return showWaiting();
     }
   }
-  await loadTalks();
+  await Promise.all([loadTalks(), loadReal()]);
+  const realPlace = realToReturn();
   const talkPlace = talkToReturn();
   if (!isDialogueFile(file)) {
     return showFilePicker();
@@ -37,6 +38,9 @@ async function startApp() {
     talkPlace && pack.dialogues.find((dialogue) => dialogue.id === talkPlace.dialogueId);
   if (talkDialogue && TALK[talkDialogue.id]) {
     return talk(talkDialogue, talkPlace.index, talkList);
+  }
+  if (realPlace) {
+    return realPractice(realPlace);
   }
   const cardBefore = cardToReturn();
   if (cardBefore) {

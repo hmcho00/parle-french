@@ -89,6 +89,9 @@ let trial = null;
 // 온라인 저장소. 연결되기 전에는 null
 let db = null;
 
+// 같은 저장소지만 말(fr-, en-)로 나누지 않은 것. 실전 말하기가 쓴다
+let sharedDb = null;
+
 // 온라인 저장은 하나가 끝나야 다음 것을 한다. 순서가 뒤바뀌지 않게 줄을 세운다
 let saveQueue = Promise.resolve();
 
@@ -182,7 +185,7 @@ function retryConnect(store) {
               if (!pack) {
                 return location.reload();
               }
-              await Promise.all([loadTalks(), checkUploaded()]);
+              await Promise.all([loadTalks(), loadReal(), checkUploaded()]);
               msg('진도를 온라인과 맞췄어요.');
               if (document.getElementById('all')) {
                 home();
@@ -216,6 +219,7 @@ async function connect(cloudStore) {
     }
   });
   db = store;
+  sharedDb = cloudStore;
   keepProgress();
   for (const id of new Set(Object.keys(records).map((day) => recordId(+day)))) {
     const there = online[id] && JSON.parse(online[id]).days;
