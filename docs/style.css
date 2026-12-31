@@ -97,3 +97,5 @@ select{width:100%;font:inherit;font-weight:600;min-height:48px;padding:8px 12px;
 #realEnglish{white-space:pre-line}#realEnglish small{display:block;color:var(--sub);font-size:13px}#realKeys div+div{margin-top:8px}
 /* 외우기 타이머: 시간 고르기, 남은 시간, 시작 */
 #timer{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;gap:8px;margin-top:12px}#timer b{font-size:26px;text-align:center;font-variant-numeric:tabular-nums}
+/* 듣기·섀도잉의 체크박스: 문장 왼쪽에 두고, 체크를 끈 문장은 흐리게 */
+input[type=checkbox]{width:22px;height:22px;margin:0;accent-color:var(--main);cursor:pointer}.lines li:has(input){display:grid;grid-template-columns:32px minmax(0,1fr);align-items:center}.lines li:has(input:not(:checked)) button{opacity:.45}#checkAll{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:10px;font-size:15px;color:var(--sub);cursor:pointer}#checkAll+.lines{margin-top:0}
