@@ -237,6 +237,7 @@ function real() {
   const savedToday = ids.some((id) => realItems[id].made === today());
   const nextButton = next && button('', () => realPractice(next), { id: 'realNext' });
   nextButton?.append(
+    cat(),
     make('small', {}, '오늘 연습할 것'),
     make('strong', {}, readReal(realItems[next].text).title),
     make('span', {}, '말해 보기'),
