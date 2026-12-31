@@ -423,27 +423,22 @@ const lastRatings = (until = today()) => {
   return result;
 };
 
-// 같은 문장을 두 번 이어서 평가한 짝을 오래된 것부터 모은다. 앞의 평가가 맞았는지, 며칠 뒤에도 기억했는지를 여기서 센다.
-// before 앞의 평가, after 다음에 했을 때의 평가, gap 그 사이의 날 수, day 다음에 한 날
-function ratingPairs() {
-  const lines = new Map(allCards().map(({ line }) => [line.id, line]));
-  const previous = {};
-  const pairs = [];
+// 막힘, 버벅 없이 술술이 며칠에 걸쳐 이어졌는지(문장 id → 날 수). 처음 외운 날이나 마지막으로 틀린 날부터 센다
+function smoothDays() {
+  const since = {};
+  const result = {};
   const days = Object.keys(records)
     .map(Number)
     .sort((a, b) => a - b);
   for (const day of days) {
     for (const [cardId, rated] of Object.entries(records[day].r ?? {})) {
-      const after = dayRating(rated);
-      const first = previous[cardId];
-      if (first && lines.has(cardId)) {
-        const gap = day - first.day;
-        pairs.push({ line: lines.get(cardId), before: first.rating, after, gap, day });
+      if (!(cardId in since) || dayRating(rated) < 2) {
+        since[cardId] = day;
       }
-      previous[cardId] = { day, rating: after };
+      result[cardId] = day - since[cardId];
     }
   }
-  return pairs;
+  return result;
 }
 
 // 처음 공부한 날

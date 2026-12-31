@@ -24,6 +24,13 @@ function listen() {
   );
 }
 
+// 여러 대화에서 고른 문장만 모아서 듣기 탭에 연다. 진도 평가에서 쓴다.
+// 대화처럼 생긴 묶음을 만들어서 lesson이 그대로 보여 주게 한다. 다른 대화를 고르거나 탭을 다시 누르면 사라진다
+function listenTo(title, lines) {
+  lines.forEach(({ id }) => unchecked.delete(id));
+  lesson({ t: title, lines, isPicked: true }, listen);
+}
+
 // 대화 하나를 보여 준다.
 // 듣기·섀도잉 탭에서는 연습 단추까지, 오늘의 미션에서는 대화 내용만 나온다(문장을 누르면 그 문장은 들린다).
 // only: 들을 문장. all 전체, 0 막힘, 1 버벅, 2 술술(마지막으로 공부한 날의 평가)
@@ -281,6 +288,9 @@ function lesson(dialogue, back, only = 'all') {
             listen();
           },
         },
+        dialogue.isPicked
+          ? make('option', { selected: true }, `${dialogue.t} · ${dialogue.lines.length}문장`)
+          : '',
         ...byChapter(pack.dialogues).flatMap(({ title, group }) => {
           const options = group.map((item) =>
             make(
@@ -308,7 +318,11 @@ function lesson(dialogue, back, only = 'all') {
       ? make(
           'div',
           { className: 'choose' },
-          make('p', { className: 'sub' }, dialogueLabel(dialogue)),
+          make(
+            'p',
+            { className: 'sub' },
+            dialogue.isPicked ? '진도 평가에서 고른 문장' : dialogueLabel(dialogue),
+          ),
           pet(),
           dialoguePicker,
         )
@@ -316,6 +330,21 @@ function lesson(dialogue, back, only = 'all') {
     isListenTab ? null : make('h1', {}, dialogue.t),
     isListenTab ? timerRow() : null,
     isListenTab ? player : null,
+    // 듣고 따라 한 다음에는 안 보고 말해 본다. 연습이라서 복습 날짜와 진도 평가는 바꾸지 않는다
+    isListenTab
+      ? button(
+          '카드로 연습하기',
+          () => {
+            const checked = lines.filter(isChecked);
+            if (!checked.length) {
+              return msg('연습할 문장을 하나는 체크해 주세요.');
+            }
+            stop();
+            practise(checked, () => lesson(dialogue, back, only));
+          },
+          { id: 'practise', className: 'main' },
+        )
+      : null,
     isListenTab && isRated ? ratingPicker : null,
     isListenTab ? make('div', { className: 'spd' }, viewPicker, shuffleButton) : viewPicker,
     isListenTab ? make('label', { id: 'checkAll' }, checkAll, checkCount) : null,
@@ -351,7 +380,11 @@ function lesson(dialogue, back, only = 'all') {
       make('b', { lang: languageCode }, sentence.fr),
       make('span', {}, sentence.ko),
     );
-    const item = progress[dialogue.id] && allCards().find((entry) => entry.line === sentence);
+    if (dialogue.isPicked) {
+      btn.append(make('small', {}, dialogueName(sentence.dialogue)));
+    }
+    const item =
+      progress[sentence.dialogue.id] && allCards().find((entry) => entry.line === sentence);
     if (item) {
       btn.append(make('small', {}, nextText(item)));
     }
