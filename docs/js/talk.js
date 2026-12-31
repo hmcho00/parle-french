@@ -120,7 +120,7 @@ function talkList() {
       { className: 'wk', id: 'talks' },
       `전체 주제 · 질문 ${all.reduce((sum, dialogue) => sum + doneQuestions(dialogue), 0)} / ${all.reduce((sum, dialogue) => sum + TALK[dialogue.id].length, 0)}`,
     ),
-    ...dialogueList((dialogue) =>
+    dialogueList((dialogue) =>
       TALK[dialogue.id]
         ? dialogueRow(
             dialogue,
@@ -546,7 +546,7 @@ function talk(dialogue, index = 0, back = home) {
       btn.append(make('span', {}, item.ko || '(한국어 뜻이 없어요. 누르면 답이 나와요)'), fr);
       return make('p', {}, btn);
     };
-    const HEAR_LABEL = '🔊 답 듣기 (기계 발음)';
+    const HEAR_LABEL = '답 듣기 (기계 발음)';
     const speak = (sentence, onEnd) => {
       comparing = 0;
       listening = '';
@@ -562,7 +562,7 @@ function talk(dialogue, index = 0, back = home) {
           return stopVoice();
         }
         const number = (readingAll = Date.now());
-        hearAllButton.textContent = '■ 멈추기';
+        hearAllButton.textContent = '멈추기';
         speak(saved.fixed.map((item) => item.fr).join(' '), () => {
           if (readingAll === number) {
             readingAll = 0;

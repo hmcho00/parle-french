@@ -401,6 +401,9 @@ const spokenCount = (day) =>
       .map((item) => item.line.id),
   ]).size;
 
+// 그날의 평가 하나로 줄이기: 한 번이라도 막혔으면 막힘(0), 버벅였으면 버벅(1), 아니면 마지막에 고른 것
+const dayRating = ([last, , missed, slow]) => (missed ? 0 : slow ? 1 : last);
+
 // 문장마다 그날까지 마지막으로 공부한 날의 평가: 0 막힘, 1 버벅, 2 술술. 한 번도 안 했으면 없다.
 // 카드는 술술이 나와야 끝나므로 마지막에 고른 것만 보면 거의 다 술술이다. 그래서 그날 한 번이라도 막혔으면 막힘으로 센다
 const lastRatings = (until = today()) => {
@@ -415,11 +418,33 @@ const lastRatings = (until = today()) => {
     }
   }
   for (const cardId in result) {
-    const [last, , missed, slow] = result[cardId];
-    result[cardId] = missed ? 0 : slow ? 1 : last;
+    result[cardId] = dayRating(result[cardId]);
   }
   return result;
 };
+
+// 같은 문장을 두 번 이어서 평가한 짝을 오래된 것부터 모은다. 앞의 평가가 맞았는지, 며칠 뒤에도 기억했는지를 여기서 센다.
+// before 앞의 평가, after 다음에 했을 때의 평가, gap 그 사이의 날 수, day 다음에 한 날
+function ratingPairs() {
+  const lines = new Map(allCards().map(({ line }) => [line.id, line]));
+  const previous = {};
+  const pairs = [];
+  const days = Object.keys(records)
+    .map(Number)
+    .sort((a, b) => a - b);
+  for (const day of days) {
+    for (const [cardId, rated] of Object.entries(records[day].r ?? {})) {
+      const after = dayRating(rated);
+      const first = previous[cardId];
+      if (first && lines.has(cardId)) {
+        const gap = day - first.day;
+        pairs.push({ line: lines.get(cardId), before: first.rating, after, gap, day });
+      }
+      previous[cardId] = { day, rating: after };
+    }
+  }
+  return pairs;
+}
 
 // 처음 공부한 날
 const firstDay = () =>

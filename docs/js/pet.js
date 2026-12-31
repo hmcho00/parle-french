@@ -11,15 +11,20 @@ const bigEye = (x) => `
   <circle cx="${x + 2}" cy="50" r="2.3" fill="#fff" stroke="none"/>
   <circle cx="${x - 2}" cy="56" r="1.2" fill="#fff" stroke="none"/>`;
 
-// 눈: calm 보통, stuck 막힘, slow 버벅, happy 술술이나 다 했을 때. 둘이 같이 쓴다
+// 뜬 눈은 가끔 깜빡인다(style.css의 blink)
+const OPEN_EYES = `<g class="eyes">${bigEye(32)}${bigEye(68)}</g>`;
+
+// 눈: calm 보통, stuck 막힘, slow 버벅, happy 술술이나 다 했을 때, cheer 화이팅. 둘이 같이 쓴다
 const PET_EYES = {
-  calm: bigEye(32) + bigEye(68),
+  calm: OPEN_EYES,
   stuck: `<path d="M27 49l9 5-9 5M73 49l-9 5 9 5" stroke-width="3.2"/>
     <path d="M22 60q5 7 0 9q-5-2 0-9zM78 60q5 7 0 9q-5-2 0-9z" ${TEAR}/>`,
-  slow: `${bigEye(32)}${bigEye(68)}
+  slow: `${OPEN_EYES}
     <path d="M25 43l9-3M75 43l-9-3" stroke-width="2.4"/>
     <path d="M86 24q6 8 0 11q-6-3 0-11z" ${TEAR}/>`,
   happy: '<path d="M25 55q7-9 14 0M61 55q7-9 14 0" stroke-width="3.4"/>',
+  cheer: `${OPEN_EYES}
+    <path d="M24 42l11 3M76 42l-11 3" stroke-width="3"/>`,
 };
 
 // 동물마다 다른 것: 앞발 색, 얼굴, 표정마다 다른 입
@@ -67,10 +72,22 @@ const PETS = {
   },
 };
 
+// 화이팅할 때 두르는 빨간 머리띠와 살짝 든 앞발
+const HEADBAND = `
+  <path d="M10 33L-3 27l3 9-6 7 16-4z" fill="#d6334f"/>
+  <path d="M0 26Q50 16 100 26V37Q50 27 0 37z" fill="#d6334f" clip-path="url(#head)"/>`;
+
+// 팔이 길면 사람처럼 보여서, 짧고 통통한 앞발만 볼 옆에 살짝 든다
+const raisedPaw = (paw) => `
+  <g transform="rotate(14 86 68)" stroke="#4b3f3c">
+    <rect x="77" y="55" width="19" height="26" rx="9.5" fill="${paw}" stroke-width="2.8"/>
+    <path d="M84 56.5v4M89 56.5v4" stroke-width="1.8"/>
+  </g>`;
+
 const petPicture = ({ paw, face, mouth }, mood) => `
 <svg viewBox="0 0 100 84" aria-hidden="true">
   <defs>
-    <clipPath id="behind"><rect width="100" height="77"/></clipPath>
+    <clipPath id="behind"><rect x="-10" width="120" height="77"/></clipPath>
     <clipPath id="head"><rect x="7" y="20" width="86" height="72" rx="35"/></clipPath>
   </defs>
   <g clip-path="url(#behind)" fill="none" stroke="#4b3f3c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
@@ -79,14 +96,21 @@ const petPicture = ({ paw, face, mouth }, mood) => `
     <ellipse cx="20" cy="64" rx="6.5" ry="4" fill="#f9b9b4" stroke="none"/>
     <ellipse cx="80" cy="64" rx="6.5" ry="4" fill="#f9b9b4" stroke="none"/>
     ${PET_EYES[mood]}
-    ${mouth[mood]}
+    ${mouth[mood === 'cheer' ? 'happy' : mood]}
+    ${mood === 'cheer' ? HEADBAND : ''}
   </g>
   <!-- 앞발과 발가락 -->
   <g fill="${paw}" stroke="#4b3f3c" stroke-width="2.8" stroke-linecap="round">
     <rect x="21" y="69" width="19" height="13.5" rx="6.7"/>
-    <rect x="60" y="69" width="19" height="13.5" rx="6.7"/>
-    <path d="M28 77.5v4M33 77.5v4M67 77.5v4M72 77.5v4" stroke-width="1.8"/>
+    <path d="M28 77.5v4M33 77.5v4" stroke-width="1.8"/>
+    ${
+      mood === 'cheer'
+        ? ''
+        : `<rect x="60" y="69" width="19" height="13.5" rx="6.7"/>
+    <path d="M67 77.5v4M72 77.5v4" stroke-width="1.8"/>`
+    }
   </g>
+  ${mood === 'cheer' ? `<g fill="none" stroke-linecap="round">${raisedPaw(paw)}</g>` : ''}
 </svg>`;
 
 // 지금 배우는 말의 친구 한 마리. 자리는 style.css에서 화면마다 정한다

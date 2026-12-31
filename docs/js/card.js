@@ -254,7 +254,7 @@ function card({ line, state }, earlier, practice) {
       if (lacking.length) {
         return msg(
           {
-            녹음: '먼저 🎤 녹음을 눌러 말해 주세요.',
+            녹음: '먼저 녹음을 눌러 말해 주세요.',
             난이도: '막힘, 버벅, 술술 중에서 하나를 골라 주세요.',
             '녹음,난이도': '먼저 녹음하고, 막힘, 버벅, 술술 중에서 하나를 골라 주세요.',
           }[lacking],
@@ -312,7 +312,7 @@ function card({ line, state }, earlier, practice) {
           ]
         : [`답 보기 (${language.name})`]),
     );
-    autoSoundButton.textContent = autoSound ? '🔊' : '🔇';
+    autoSoundButton.toggleAttribute('data-off', !autoSound);
     autoSoundButton.title = autoSound ? '답 볼 때 소리 켜짐' : '답 볼 때 소리 꺼짐';
     autoSoundButton.setAttribute('aria-label', autoSoundButton.title);
     speedButtons.forEach((btn, index) =>
@@ -379,6 +379,7 @@ function card({ line, state }, earlier, practice) {
     ),
     make('div', { className: 'row' }, recordButton, listenButton, alternateButton),
     make('div', { className: 'row g' }, ...ratingButtons),
+    make('p', { className: 'sub rule' }, '멈추지 않고 답과 같은 뜻으로 말했으면 술술이에요.'),
     make('div', { className: 'row nav' }, previousButton, nextButton),
   );
   tab('mis');
