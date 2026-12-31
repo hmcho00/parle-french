@@ -3,6 +3,7 @@
 // 듣기·섀도잉 탭: 오늘 대화가 먼저 나오고, 다른 대화로 바꿀 수 있다. 진도에는 영향이 없다
 let listenDialogue = null;
 let textView = 'ko'; // 앱을 열면 늘 한글만 보인다
+const unchecked = new Set(); // 체크를 끈 문장의 id. 앱을 열면 늘 모두 체크되어 있다
 let shuffled = false; // 문장을 섞어서 들려줄지. 앱을 열면 늘 대화 순서대로다
 
 // 목록을 무작위로 섞는다: 뒤에서부터 한 칸씩, 그 앞의 아무 칸과 자리를 바꾼다
@@ -35,6 +36,11 @@ function lesson(dialogue, back, only = 'all') {
   const isListenTab = back === listen;
   const lines = shuffled && isListenTab ? shuffle(linesOf(only)) : linesOf(only);
   // 전체 듣기: 리스닝은 이어서, 섀도잉은 문장마다 따라 말할 시간을 두고 들려준다
+  // 체크한 문장만 들려준다. 첫 화면에서 연 대화에는 체크박스가 없어서 모두 체크한 것으로 본다
+  const isChecked = ({ id }) => !isListenTab || !unchecked.has(id);
+  // from번째부터 찾아서 처음 나오는 체크한 문장의 자리. 없으면 -1
+  const nextChecked = (from) =>
+    lines.findIndex((sentence, number) => number >= from && isChecked(sentence));
   let runId = 0;
   let timer = 0;
   const stop = () => {
@@ -44,9 +50,13 @@ function lesson(dialogue, back, only = 'all') {
     draw(-1);
   };
   const start = () => {
+    let index = nextChecked(0);
+    if (index < 0) {
+      return msg('들을 문장을 하나는 체크해 주세요.');
+    }
+    msg('');
     const id = ++runId;
     stopSound();
-    let index = 0;
     let count = 0;
     const playNext = () => {
       if (id !== runId) {
@@ -69,9 +79,9 @@ function lesson(dialogue, back, only = 'all') {
           }
           if (++count >= repeatCount) {
             count = 0;
-            index++;
+            index = nextChecked(index + 1);
           }
-          if (index >= lines.length) {
+          if (index < 0) {
             timer = setTimeout(() => id === runId && stop(), shadowing ? wait : 0);
             return;
           }
@@ -88,7 +98,7 @@ function lesson(dialogue, back, only = 'all') {
       isPlaying ? '멈추기' : shadowing ? '섀도잉 시작' : '리스닝 시작',
     );
     status.textContent = isPlaying
-      ? `${speaking ? '따라 말하세요' : '듣는 중'} · ${index + 1} / ${lines.length}`
+      ? `${speaking ? '따라 말하세요' : '듣는 중'} · ${lines.slice(0, index + 1).filter(isChecked).length} / ${lines.filter(isChecked).length}`
       : shadowing
         ? '한 문장씩 듣고 따라 말해요'
         : shuffled && isListenTab
@@ -168,13 +178,42 @@ function lesson(dialogue, back, only = 'all') {
     ),
     status,
   );
+  // 문장마다 체크박스 하나, 그 위에 한 번에 모두 켜고 끄는 체크박스 하나
+  const checkboxes = lines.map((sentence) =>
+    isListenTab
+      ? make('input', {
+          type: 'checkbox',
+          'aria-label': sentence.ko,
+          onchange: (event) => check([sentence], event.target.checked),
+        })
+      : null,
+  );
+  const checkAll = make('input', {
+    type: 'checkbox',
+    onchange: () => check(lines, checkAll.checked),
+  });
+  const checkCount = make('span', {});
+  const check = (sentences, on) => {
+    sentences.forEach(({ id }) => (on ? unchecked.delete(id) : unchecked.add(id)));
+    msg('');
+    drawChecks();
+  };
+  const drawChecks = () => {
+    const count = lines.filter(isChecked).length;
+    checkboxes.forEach((box, number) => box && (box.checked = isChecked(lines[number])));
+    checkAll.checked = count === lines.length;
+    checkAll.indeterminate = count > 0 && count < lines.length;
+    checkCount.textContent = `전체 체크 · ${count} / ${lines.length}`;
+  };
+  drawChecks();
   const list = make(
     'ul',
     { className: 'lines' },
-    ...lines.map((sentence) =>
+    ...lines.map((sentence, number) =>
       make(
         'li',
         {},
+        checkboxes[number],
         button(
           '',
           () => {
@@ -186,7 +225,7 @@ function lesson(dialogue, back, only = 'all') {
       ),
     ),
   );
-  const showText = (value) => (list.className = 'lines v-' + value);
+  const showText = (value) => (list.className = `lines v-${value}${isListenTab ? ' flat' : ''}`);
   const viewPicker = make(
     'div',
     { className: 'seg eye', role: 'group', 'aria-label': '글 보기' },
@@ -265,12 +304,21 @@ function lesson(dialogue, back, only = 'all') {
           { id: 'list' },
         )
       : null,
-    make('p', { className: 'sub' }, dialogueLabel(dialogue)),
-    dialoguePicker || make('h1', {}, dialogue.t),
+    isListenTab
+      ? make(
+          'div',
+          { className: 'choose' },
+          make('p', { className: 'sub' }, dialogueLabel(dialogue)),
+          pet(),
+          dialoguePicker,
+        )
+      : make('p', { className: 'sub' }, dialogueLabel(dialogue)),
+    isListenTab ? null : make('h1', {}, dialogue.t),
     isListenTab ? timerRow() : null,
     isListenTab ? player : null,
     isListenTab && isRated ? ratingPicker : null,
     isListenTab ? make('div', { className: 'spd' }, viewPicker, shuffleButton) : viewPicker,
+    isListenTab ? make('label', { id: 'checkAll' }, checkAll, checkCount) : null,
     list,
     !isListenTab
       ? button(

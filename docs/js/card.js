@@ -300,7 +300,10 @@ function card({ line, state }, earlier, practice) {
       hearMine();
     }
   };
+  // 고른 평가에 따라 표정이 바뀌는 친구
+  const petPlace = make('div', { className: 'face' });
   function draw() {
+    petPlace.replaceChildren(pet(['stuck', 'slow', 'happy'][rating] ?? 'calm'));
     answerButton.replaceChildren(
       ...(answerOpen
         ? [
@@ -346,8 +349,9 @@ function card({ line, state }, earlier, practice) {
   show(
     counts,
     make(
-      'p',
+      'div',
       { className: 'sub ttl' },
+      petPlace,
       make('span', {}, dialogueName(line.dialogue)),
       make(
         'b',

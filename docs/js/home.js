@@ -36,7 +36,7 @@ function todaySummary(amount, dialogueToday, newCount, reviewCount, reviewedCoun
       'div',
       {},
       minutesLeft ? make('small', {}, percent ? '남은 시간' : '오늘 할 시간') : null,
-      make('b', {}, minutesLeft ? `약 ${minutesLeft}분` : '✓'),
+      minutesLeft ? make('b', {}, `약 ${minutesLeft}분`) : pet('happy'),
       minutesLeft ? null : make('small', {}, '다 했어요'),
     ),
   );
@@ -165,6 +165,7 @@ function home() {
   const extraCard = (id, smallTitle, title, note, onStart) => {
     const btn = button('', onStart, { id });
     btn.append(
+      ...(id === 'learn' ? [pet()] : []), // 오늘 가장 먼저 할 것에만
       make('small', {}, smallTitle),
       make('strong', {}, title),
       make('small', {}, note),
@@ -284,7 +285,7 @@ function home() {
           'learn',
           '먼저 · ' + dialogueName(dialogueToday),
           `${timerMinutes}분 외우기`,
-          '듣고 따라 말하며 외워요. 다 외웠으면 아래에서 시험해요.',
+          '듣고 따라 말하며 외워요.',
           () => {
             listenDialogue = dialogueToday;
             shadowing = true;

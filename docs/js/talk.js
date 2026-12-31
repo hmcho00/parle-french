@@ -101,6 +101,7 @@ function talkList() {
   const all = pack.dialogues.filter((dialogue) => TALK[dialogue.id]);
   const topButton = topDialogue && button('', () => talk(topDialogue, 0, talkList), { id: 'talk' });
   topButton?.append(
+    pet(),
     make('small', {}, `오늘의 주제 · ${dialogueName(topDialogue)}`),
     make('strong', { lang: languageCode }, TALK[topDialogue.id][0][0]),
     make('small', {}, TALK[topDialogue.id][0][1]),

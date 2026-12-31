@@ -20,7 +20,7 @@ const msg = (text) => (document.getElementById('msg').textContent = text || '');
 const button = (text, onclick, props = {}) =>
   make('button', { type: 'button', onclick, ...props }, text);
 
-// 탭 다섯 개. 첫 화면들에서만 보이고, 카드나 말하기를 하는 동안에는 숨긴다
+// 탭 네 개. 첫 화면들에서만 보이고, 카드나 말하기를 하는 동안에는 숨긴다
 const nav = document.getElementById('tabs');
 
 // 지금 화면을 떠날 때 할 일(소리 멈추기 등). 없으면 null
@@ -35,7 +35,7 @@ const show = (...parts) => {
   scrollTo(0, 0);
 };
 
-// 위쪽 탭 다섯 개를 그린다. id는 지금 보고 있는 탭
+// 위쪽 탭 네 개를 그린다. id는 지금 보고 있는 탭
 const tab = (id) => {
   nav.hidden = false;
   nav.replaceChildren(
@@ -44,7 +44,6 @@ const tab = (id) => {
       ['ear', '듣기·섀도잉', listen],
       ['lht', '토크', talkList],
       ['eval', '진도 평가', stats],
-      ['real', '실전 말하기', real],
     ].map(([tabId, text, open]) => {
       const btn = make(
         'button',
