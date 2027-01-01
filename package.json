@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "esbuild src/cloud.js --bundle --minify --format=esm --outfile=docs/cloud.js",
+    "build": "esbuild src/cloud.js --bundle --minify --format=esm --outfile=docs/cloud.js && esbuild src/speak.js --bundle --minify --format=esm --outfile=docs/speak/store.js",
     "emulators": "firebase emulators:start --project demo-french"
   },
   "devDependencies": { "esbuild": "^0.28.2", "firebase": "^13.5.1", "firebase-tools": "^16.0.1" }
